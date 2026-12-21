@@ -58,7 +58,7 @@ namespace MicLink
                                     Thread.Sleep(10);
                                 }
                             }
-                            if(mode==Receiver.Duplex && (pc.Level!=1370 || pc.Frames<55)) throw new Exception("No mic uplink");
+                            if(mode==Receiver.Duplex && (pc.MicProfile!="普通麦克风" || pc.Level!=1370 || pc.Frames<55)) throw new Exception("No mic uplink");
                             if(mode==Receiver.Speaker && pc.Frames!=0) throw new Exception("Unexpected mic");
                             pc.Disconnect();
                             if(!phone.WaitForExit(9000)) throw new Exception("phone timeout");

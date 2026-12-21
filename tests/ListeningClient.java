@@ -26,6 +26,7 @@ public final class ListeningClient {
                 if (hits.get()>10 && peak==0) silent.incrementAndGet();
             }
             public void ready(OutputStream output) throws IOException {
+                link.reportProfile(output,false,false);
                 if (mode==Link.SPEAKER && runs.incrementAndGet()==1) {
                     output.write(2);
                     try { Thread.sleep(350); } catch(InterruptedException e) { throw new IOException(e); }

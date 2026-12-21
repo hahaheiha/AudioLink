@@ -15,6 +15,7 @@ public final class ClientTest {
                         System.out.println(code);
                     }
                     public void ready(OutputStream stream) throws IOException {
+                        link.reportProfile(stream,first,true);
                         byte[] frame=new byte[Link.FRAME+1];
                         frame[0]=Link.AUDIO; frame[1]=90; frame[2]=5;
                         for (int n=0;n<(first?100:600);n++) {

@@ -13,4 +13,5 @@ local.properties
 *.apk
 *.exe
 /MicLink-*.zip
+/AudioLink-*.zip
 /dist/使用说明.txt

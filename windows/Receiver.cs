@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
@@ -49,7 +50,9 @@ namespace MicLink
         int clients;
         string trusted, blocked, pending, current;
         DateTime expires;
-        public volatile string Peer="", Code="", Error="";
+        public volatile string Peer="", Code="", Error="", MicProfile="";
+        readonly ConcurrentQueue<string> disconnected=new ConcurrentQueue<string>();
+        public bool TryGetDisconnect(out string peer) {return disconnected.TryDequeue(out peer);}
         public volatile bool Streaming, Muted=false;
         public volatile int Level, Frames, Drops;
         public volatile Endpoint Output;
@@ -80,7 +83,7 @@ namespace MicLink
             MuteLocal=RestoreLocal=true;
             using(var key=RSA.Create(2048))
             {
-                var req=new CertificateRequest("CN=MicLink",key,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
+                var req=new CertificateRequest("CN=AudioLink",key,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
                 using(var generated=req.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1),DateTimeOffset.UtcNow.AddYears(1)))
                     cert=new X509Certificate2(generated.Export(X509ContentType.Pfx));
             }
@@ -347,7 +350,16 @@ namespace MicLink
                                 }
                                 Streaming=true;
                             }
-                            ssl.WriteByte(2);
+                            // Version 1.3 phones offer a profile byte after opening the mic.
+                            // Older peers use the original ready message and send PCM directly.
+                            if(HasMic && length>=2 && name[length-2]==0 && name[length-1]==1)
+                            {
+                                ssl.WriteByte(7);
+                                int profile=ssl.ReadByte();
+                                if(profile<0 || profile>2) return;
+                                MicProfile=profile==1?"通话语音":profile==2?"普通麦克风（通话音源不可用）":"普通麦克风";
+                            }
+                            else ssl.WriteByte(2);
                             if(capture==null) Receive(ssl,token,sink,true);
                             else Share(tcp,ssl,token,sink,capture);
                         }
@@ -371,9 +383,13 @@ namespace MicLink
                 if(owner) lock(gate)
                 {
                     EndLocalMute(RestoreLocal);
-                    if(Streaming) expires=DateTime.UtcNow.AddMinutes(2);
+                    if(Streaming)
+                    {
+                        disconnected.Enqueue(Peer);
+                        expires=DateTime.UtcNow.AddMinutes(2);
+                    }
                     else trusted=null;
-                    Streaming=false;Level=SpeakerLevel=0;Peer="";Code="";pending=current=null;
+                    Streaming=false;Level=SpeakerLevel=0;MicProfile="";Peer="";Code="";pending=current=null;
                 }
                 Interlocked.Decrement(ref clients);
             }

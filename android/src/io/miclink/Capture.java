@@ -9,7 +9,7 @@ final class Capture implements AutoCloseable {
     final AudioRecord recorder;
     private final ArrayList<AudioEffect> effects=new ArrayList<>();
     private final ArrayList<String> names=new ArrayList<>();
-    private final boolean voice;
+    final boolean voice;
 
     static Capture open(boolean preferVoice,int bufferSize) {
         if (preferVoice) {
@@ -56,8 +56,12 @@ final class Capture implements AutoCloseable {
         }
     }
 
+    String profile(boolean requested) {
+        return voice?"通话语音":requested?"普通麦克风（通话音源不可用）":"普通麦克风";
+    }
+
     String describe(boolean requested) {
-        if (!voice) return requested?"通话音源不可用，已使用普通麦克风":"普通麦克风";
+        if (!voice) return profile(requested);
         ArrayList<String> enabled=new ArrayList<>();
         for (int i=0;i<effects.size();i++) {
             try { if (effects.get(i).getEnabled()) enabled.add(names.get(i)); }

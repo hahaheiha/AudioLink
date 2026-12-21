@@ -80,6 +80,9 @@ namespace MicLink
                         if(pass==3) ssl.WriteByte(0);
                     }
                     Expect(SpinWait.SpinUntil(()=>pc.Peer=="",2500),"Peer cleanup");
+                    string peer;
+                    Expect(pc.TryGetDisconnect(out peer) && peer.StartsWith("A  ·  "),"Disconnect notice");
+                    Expect(!pc.TryGetDisconnect(out peer),"Duplicate notice");
                     if(pass==0)
                     {
                         using(var client=new TcpClient("127.0.0.1",Receiver.Port))

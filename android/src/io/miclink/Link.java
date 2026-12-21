@@ -32,6 +32,15 @@ final class Link {
     private volatile boolean stopped;
     private volatile String failure;
 
+    // The suffix is ignored by legacy receivers. Only a negotiated READY_PROFILE
+    // reply allows the extra byte before the first microphone frame.
+    private static final String PROFILE_V1="\0\1";
+    private static final int READY_PROFILE=7;
+    private boolean sendProfile;
+    void reportProfile(OutputStream stream,boolean voice,boolean requested) throws IOException {
+        if (sendProfile) stream.write(voice?1:requested?2:0);
+    }
+
     private final int mode;
     Link() { this(MIC); }
     Link(int mode) {
@@ -90,8 +99,9 @@ final class Link {
                 throw new End("电脑身份已变化，请重新配对");
             OutputStream output = tls.getOutputStream();
             InputStream input = tls.getInputStream();
-            byte[] label = model.getBytes(UTF_8);
-            if (label.length == 0 || label.length > 128) label = "Android".getBytes(UTF_8);
+            String suffix=(mode&MIC)!=0?PROFILE_V1:"";
+            byte[] label = (model+suffix).getBytes(UTF_8);
+            if (model.isEmpty() || label.length > 128) label = ("Android"+suffix).getBytes(UTF_8);
             ByteArrayOutputStream hello = new ByteArrayOutputStream();
             hello.write(mode); hello.write(token); hello.write(label.length); hello.write(label);
             output.write(hello.toByteArray());
@@ -116,7 +126,8 @@ final class Link {
                 try { reply = control(input); }
                 catch (SocketTimeoutException expired) { throw new End("电脑确认超时"); }
             }
-            if (reply != 2 || pinned == null) throw new End("请在电脑上重新配对");
+            sendProfile = reply == READY_PROFILE && (mode&MIC)!=0;
+            if ((!sendProfile && reply != 2) || pinned == null) throw new End("请在电脑上重新配对");
             if (stopped) throw new End("已停止");
             tls.setSoTimeout(4500);
             // One reader handles all downlink packets and heartbeats. Closing raw

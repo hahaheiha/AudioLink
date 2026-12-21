@@ -23,9 +23,11 @@ namespace MicLink
                     if(pc.Streaming || pc.Allow("wrong") || !pc.Allow(code)) throw new Exception("Approval guard failed");
                     if(!SpinWait.SpinUntil(()=>pc.Frames>=75,7000)) throw new Exception("no frames "+pc.Error);
                     if(pc.Level!=1370) throw new Exception("Invalid level");
+                    if(pc.MicProfile!="通话语音") throw new Exception("Voice profile");
                     pc.Muted=true;
                     if(!SpinWait.SpinUntil(()=>!pc.Streaming,4000)) throw new Exception("no simulated interruption");
                     if(!SpinWait.SpinUntil(()=>pc.Streaming && pc.Frames>=55,7000)) throw new Exception("reconnect failed");
+                    if(pc.MicProfile!="普通麦克风（通话音源不可用）") throw new Exception("Fallback profile");
                     pc.Disconnect();
                     if(!test.WaitForExit(8000) || test.ExitCode!=0) throw new Exception("disconnect failed");
                     Console.WriteLine("Android Java transport + Windows TLS, matching codes, PCM, heartbeat, reconnect, stop OK");

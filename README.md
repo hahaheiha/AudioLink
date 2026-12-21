@@ -1,6 +1,6 @@
-# MicLink 1.2.1
+# AudioLink 1.3.0
 
-安卓手机通过局域网给 Windows 电脑提供麦克风输入，也可以播放电脑声音。两个方向可以同时开启。操作详见 [使用说明](dist/1.2.1/使用说明.txt)。请在托盘退出旧版 EXE，再运行新版。Windows 1.2.1 沿用 Android 1.2，已装 1.2 的手机无需更新。
+安卓手机通过局域网给 Windows 电脑提供麦克风输入，也可以播放电脑声音。两个方向可以同时开启。操作详见 [使用说明](dist/1.3.0/使用说明.txt)。原 MicLink 已更名为 AudioLink。请在托盘退出旧版，再运行 `AudioLink.exe`。在手机上用同一签名的 `AudioLink.apk` 覆盖安装，保留原设置。建议两端一起升级，便于在电脑上查看实际录音模式。
 
 ## 选择手机用途
 
@@ -19,25 +19,27 @@
 - **串流时静音电脑** 仅静音所选的电脑播放设备，其他设备不受影响。串流中取消勾选即可恢复该设备原先的状态。要静音手机收到的声音，用「暂停共享声音」。
 - **断开后恢复音量和静音状态** 正常断开、检测到网络中断或从托盘退出后，恢复本次静音前的音量和静音状态。原来已静音的音箱不会被打开。若取消此项，断开后需自行调整 Windows 声音。设备被拔出或进程被强制终止时可能无法自动恢复。
 
-扬声器模式使用 Windows [WASAPI 回环采集](https://learn.microsoft.com/windows/win32/coreaudio/loopback-recording)，无需虚拟声卡。默认选中打开窗口时的电脑播放设备。确认后会共享该设备上混合播放的声音，包括其他应用和通知。手机用媒体音量键独立调节。受保护的音频、独占播放可能无法采集。部分驱动静音时也会让回环信号消失，可取消「串流时静音电脑」再试。仅用扬声器模式时，也可将目标应用输出和共享来源都设为 CABLE Input。MicLink 不会对已识别的 VB-CABLE 执行自动静音。
+扬声器模式使用 Windows [WASAPI 回环采集](https://learn.microsoft.com/windows/win32/coreaudio/loopback-recording)，无需虚拟声卡。默认选中打开窗口时的电脑播放设备。确认后会共享该设备上混合播放的声音，包括其他应用和通知。手机用媒体音量键独立调节。受保护的音频、独占播放可能无法采集。部分驱动静音时也会让回环信号消失，可取消「串流时静音电脑」再试。仅用扬声器模式时，也可将目标应用输出和共享来源都设为 CABLE Input。AudioLink 不会对已识别的 VB-CABLE 执行自动静音。
 
 双向模式建议给手机接上耳机，避免麦克风收回手机或电脑外放的声音。不能让麦克风输出和共享来源指向同一设备或同一条 VB-CABLE 的两个端口。两个方向可以独立静音，断开连接才会释放采集设备。
 
 ## 在通话软件中使用麦克风
 
-MicLink 不捆绑音频驱动。要在微信、游戏或会议软件中使用手机麦克风，请在 Windows 电脑上完成以下设置。
+AudioLink 不捆绑音频驱动。要在微信、游戏或会议软件中使用手机麦克风，请在 Windows 电脑上完成以下设置。
 
 1. 从 [VB-Audio 官网下载 VB-CABLE](https://vb-audio.com/Cable/)，选择基础版的 Windows 驱动包，完整解压 ZIP。
 2. 在 64 位 Windows 上右键点击 `VBCABLE_Setup_x64.exe`，选择「以管理员身份运行」，点击 **Install Driver**，安装完成后重启电脑。
-3. 启动 `MicLink.exe`，在「音频输出」选择 **CABLE Input (VB-Audio Virtual Cable)**。若接收端已在托盘运行，请先点「刷新设备」。
-4. 手机安装 `MicLink.apk`，连接同一局域网，选择电脑并在电脑弹窗中确认配对码。
+3. 启动 `AudioLink.exe`，在「手机麦克风 → 电脑输出」选择 **CABLE Input (VB-Audio Virtual Cable)**。若接收端已在托盘运行，请先点「刷新设备」。
+4. 手机安装 `AudioLink.apk`，连接同一局域网，选择电脑并在电脑弹窗中确认配对码。
 5. 在微信、游戏或会议软件中选择 **CABLE Output (VB-Audio Virtual Cable)** 作为麦克风。扬声器仍选自己的耳机或音箱。
 
-声音的传递方向为 **手机 → MicLink → CABLE Input → CABLE Output → 通话软件**。建议保持系统默认播放设备不变，以免把其他电脑声音一起送入通话。仅用耳机试听时可以跳过驱动安装。
+声音的传递方向为 **手机 → AudioLink → CABLE Input → CABLE Output → 通话软件**。建议保持系统默认播放设备不变，以免把其他电脑声音一起送入通话。仅用耳机试听时可以跳过驱动安装。
 
-Windows 界面使用 PerMonitorV2，在每个显示器上按实际 DPI 绘制文字。点击主窗口关闭按钮会收起到托盘。单击托盘图标恢复，右键可静音、断开和退出。主窗口隐藏时，连接请求仍独立弹出。关闭请求弹窗会拒绝该次配对。
+Windows 界面使用 PerMonitorV2，在每个显示器上按实际 DPI 绘制文字。关闭主窗口时默认选中「退出应用」。想保持连接可选「最小化到系统托盘」。勾选「记住选择，以后不再提示」可保存选择。右键托盘图标，在「关闭窗口时」里可重新选择或恢复「每次询问」。单击托盘图标恢复，右键可静音、断开和退出。主窗口隐藏时，连接请求仍独立弹出。关闭请求弹窗会拒绝该次配对。
 
-Android 默认沿用 MIC 录音配置。连接前可打开「通话语音」，用 [VOICE_COMMUNICATION](https://developer.android.com/reference/android/media/MediaRecorder.AudioSource#VOICE_COMMUNICATION) 录音，并在当前录音会话请求 [降噪](https://developer.android.com/reference/android/media/audiofx/NoiseSuppressor)、回声消除和自动增益。手机只展示系统报告已启用的效果。通话音源启动失败时尝试普通麦克风。手机端的回声消除能力取决于音频路由，无法保证消除电脑扬声器的回声。
+电脑端运行时，每次已建立的连接断开都会发出一次系统托盘通知，包括主动停止和断网。Windows 通知设置可能影响横幅显示。配对被拒绝或超时不会触发通知。
+
+Android 在麦克风和双向模式下默认开启「通话语音」，保留之前手动选择的设置。连接前可关闭此开关以使用普通麦克风。开启后使用 [VOICE_COMMUNICATION](https://developer.android.com/reference/android/media/MediaRecorder.AudioSource#VOICE_COMMUNICATION) 录音，并在当前录音会话请求 [降噪](https://developer.android.com/reference/android/media/audiofx/NoiseSuppressor)、回声消除和自动增益。手机只展示系统报告已启用的效果。通话音源启动失败时尝试普通麦克风。传音时，手机界面、手机通知和电脑状态栏显示实际使用的录音模式。手机端的回声消除能力取决于音频路由，无法保证消除电脑扬声器的回声。
 
 ## 运行环境
 
@@ -57,13 +59,13 @@ Android 默认沿用 MIC 录音配置。连接前可打开「通话语音」，�
 
 ## 锁屏与测试
 
-手机在界面可见时按模式启动 [录音或媒体播放前台服务](https://developer.android.com/develop/background-work/services/fgs/service-types)。传音期间请求 CPU 和 Wi-Fi 保持锁，结束后释放。Android [Doze](https://developer.android.com/training/monitoring-device-state/doze-standby) 和厂商后台管理仍可能挂起网络或结束应用。先在系统里允许后台运行，关闭 MicLink 的电池优化。电脑在传音期间请求防止自动睡眠，仍可关屏。
+手机在界面可见时按模式启动 [录音或媒体播放前台服务](https://developer.android.com/develop/background-work/services/fgs/service-types)。传音期间请求 CPU 和 Wi-Fi 保持锁，结束后释放。Android [Doze](https://developer.android.com/training/monitoring-device-state/doze-standby) 和厂商后台管理仍可能挂起网络或结束应用。先在系统里允许后台运行，关闭 AudioLink 的电池优化。电脑在传音期间请求防止自动睡眠，仍可关屏。
 
 真机验收建议
 
 1. 配对后在会议软件麦克风测试页检查电平。锁屏并拔掉充电器，静置 30 分钟，分别在第 1、10、30 分钟对手机说话，检查电平和电脑端累计时长。
 2. 从锁屏通知切换静音，确认 Windows 端电平下降。恢复后声音应正常。
-3. 保持电脑和应用不重启，短暂关闭手机 Wi-Fi 再恢复至原网络，检查自动重连。
+3. 保持电脑和应用不重启，短暂关闭手机 Wi-Fi 再恢复至原网络，检查电脑端断开通知和自动重连。
 4. 点击停止，检查通知和麦克风使用指示消失，电脑不应再自动接收。
 5. 在不授予录音权限的情况下测试扬声器，播放有左右声道区分的音频，锁屏后检查播放、静音、静默后恢复及重连。
 6. 双向模式戴耳机测试，一边播放电脑声音一边说话。分别静音两个方向，确认互不干扰。
@@ -82,7 +84,7 @@ Android 默认沿用 MIC 录音配置。连接前可打开「通话语音」，�
 # 使用回环端口 44961。完整测试需要 VB-CABLE 和另一个播放设备。
 # 仅在 VB-CABLE 没有承载其他音频时运行。合成测试音仅发送到虚拟设备，第二个设备只播放静音。
 .\tests\test.ps1
-# 编译后测试托盘、配对弹窗和四档 DPI，预览图保存在 build
+# 编译后测试托盘、关闭偏好、断开提醒、配对弹窗和四档 DPI，预览图保存在 build
 .\tests\ui.ps1
 # 可选实机测试。需 VB-CABLE，会短暂静音指定音箱，在本机回环端口检测合成音。
 # 仅在该设备空闲时运行，并换成实际的播放设备名称

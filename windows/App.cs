@@ -2,6 +2,12 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using System.Reflection;
+
+[assembly: AssemblyTitle("AudioLink")]
+[assembly: AssemblyProduct("AudioLink")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 
 namespace MicLink
 {
@@ -23,9 +29,13 @@ namespace MicLink
         readonly ToolStripMenuItem traySpeaker=new ToolStripMenuItem("暂停共享声音");
         readonly ToolStripMenuItem trayStop=new ToolStripMenuItem("断开连接");
         PairPrompt request;
-        bool exiting,notified;
+        readonly ClosePreference closing;
+        bool exiting,asking;
+        DateTime noticeUntil;
+        string lastDisconnect="";
 #if TEST
         internal bool SilentPreview;
+        internal int NoticeCount;
 #else
         const bool SilentPreview=false;
 #endif
@@ -48,10 +58,10 @@ namespace MicLink
             }
             catch(System.Net.Sockets.SocketException ex)
             {
-                MessageBox.Show(ex.ErrorCode==10048?"端口已被占用。请检查系统托盘，或先退出旧版 MicLink。":ex.Message,
-                    "MicLink 无法启动",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                MessageBox.Show(ex.ErrorCode==10048?"端口已被占用。请检查系统托盘，或先退出旧版 MicLink 或 AudioLink。":ex.Message,
+                    "AudioLink 无法启动",MessageBoxButtons.OK,MessageBoxIcon.Information);
             }
-            catch(Exception e) { MessageBox.Show(e.Message,"MicLink 启动失败",MessageBoxButtons.OK,MessageBoxIcon.Error); }
+            catch(Exception e) { MessageBox.Show(e.Message,"AudioLink 启动失败",MessageBoxButtons.OK,MessageBoxIcon.Error); }
         }
 
         Label TextAt(string text,int x,int y,int w,int h,int size,Color color,bool bold=false)
@@ -69,14 +79,16 @@ namespace MicLink
             b.FlatAppearance.BorderSize=0;
             b.Click+=action;Controls.Add(b);return b;
         }
-        public App(Receiver r)
+        public App(Receiver r,string preferenceFile=null)
         {
             server=r;
-            Text="MicLink 1.2.1  ·  无线音频";
-            ClientSize=new Size(588,678);
+            closing=new ClosePreference(preferenceFile??System.IO.Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AudioLink","close-action.txt"));
+            Text="AudioLink 1.3.0  ·  无线音频";
+            ClientSize=new Size(588,666);
             Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             SetupTray();
-            TextAt("MicLink",30,16,180,45,28,Ink,true);
+            TextAt("AudioLink",30,16,180,45,28,Ink,true);
             TextAt("无线麦克风  /  手机扬声器",302,24,260,30,15,Gray).TextAlign=ContentAlignment.MiddleRight;
             status=TextAt("",48,93,490,42,24,Color.White,true);
             peer=TextAt("",49,132,490,24,14,Color.FromArgb(191,207,230));
@@ -112,7 +124,6 @@ namespace MicLink
             mute=ActionAt("麦克风静音",30,598,165,43,true,delegate { ToggleMute(); });
             quietSpeaker=ActionAt("暂停共享声音",208,598,173,43,true,delegate { ToggleSpeaker(); });
             stop=ActionAt("断开",394,598,164,43,false,delegate { server.Disconnect();UpdateView(); });
-            TextAt("关闭窗口后仍在托盘运行，右键托盘图标可退出。",30,644,530,26,13,Gray);
             LoadDevices();
             UpdateView();
             timer.Tick+=delegate {UpdateView();};
@@ -139,7 +150,7 @@ namespace MicLink
         {
             tray.Icon=Icon;
             tray.ContextMenuStrip=trayMenu;
-            trayMenu.Items.Add("打开 MicLink",null,delegate { RestoreWindow(); });
+            trayMenu.Items.Add("打开 AudioLink",null,delegate { RestoreWindow(); });
             trayMenu.Items.Add(new ToolStripSeparator());
             trayMenu.Items.Add(trayMute);
             trayMenu.Items.Add(traySpeaker);
@@ -148,10 +159,28 @@ namespace MicLink
             trayMute.Click+=delegate {ToggleMute();};
             trayStop.Click+=delegate {server.Disconnect();UpdateView();};
             trayMenu.Items.Add(new ToolStripSeparator());
-            trayMenu.Items.Add("退出 MicLink",null,delegate { ExitProgram(); });
+            var closeMenu=new ToolStripMenuItem("关闭窗口时");
+            AddChoice(closeMenu,"每次询问",CloseAction.Ask);
+            AddChoice(closeMenu,"退出应用",CloseAction.Exit);
+            AddChoice(closeMenu,"最小化到系统托盘",CloseAction.Tray);
+            trayMenu.Items.Add(closeMenu);
+            trayMenu.Items.Add("退出 AudioLink",null,delegate { ExitProgram(); });
             tray.MouseClick+=delegate(object sender,MouseEventArgs e) { if(e.Button==MouseButtons.Left) RestoreWindow(); };
             tray.BalloonTipClicked+=delegate { RestoreWindow(); };
             tray.Visible=true;
+        }
+        void AddChoice(ToolStripMenuItem menu,string text,CloseAction action)
+        {
+            var item=new ToolStripMenuItem(text);
+            item.Click+=delegate {SaveChoice(action);};
+            menu.DropDownOpening+=delegate {item.Checked=closing.Action==action;};
+            menu.DropDownItems.Add(item);
+        }
+        void SaveChoice(CloseAction action)
+        {
+            if(!closing.Save(action))
+                MessageBox.Show("无法保存关闭偏好，请检查本地应用数据文件夹的写入权限。","AudioLink",
+                    MessageBoxButtons.OK,MessageBoxIcon.Warning);
         }
         void ToggleMute()
         {
@@ -180,13 +209,29 @@ namespace MicLink
         {
             if(!exiting && e.CloseReason==CloseReason.UserClosing)
             {
-                e.Cancel=true;
-                Hide();
-                if(!notified && !SilentPreview)
+                var action=closing.Action;
+                if(action==CloseAction.Ask && !asking)
                 {
-                    notified=true;
-                    tray.ShowBalloonTip(2200,"MicLink 仍在运行","单击托盘图标恢复窗口，右键可退出。",ToolTipIcon.Info);
+                    asking=true;
+                    try
+                    {
+                        using(var dialog=new ClosePrompt(Icon))
+                        {
+#if TEST
+                            if(SilentPreview) dialog.Opacity=0;
+#endif
+                            if(dialog.ShowDialog(this)==DialogResult.OK)
+                            {
+                                action=dialog.Choice;
+                                if(dialog.Remember) SaveChoice(action);
+                            }
+                        }
+                    }
+                    finally {asking=false;}
                 }
+                e.Cancel=action!=CloseAction.Exit;
+                if(action==CloseAction.Tray) Hide();
+                if(action==CloseAction.Exit) {exiting=true;server.Disconnect();}
             }
             base.OnFormClosing(e);
         }
@@ -197,7 +242,7 @@ namespace MicLink
                 if(!request.IsDisposed) request.Dismiss();
                 request=null;
             }
-            if(code=="" || exiting) return;
+            if(code=="" || exiting || asking) return;
             if(request==null)
             {
                 request=new PairPrompt(server,code,name,Icon,LoadDevices);
@@ -233,6 +278,16 @@ namespace MicLink
         }
         void UpdateView()
         {
+            string ended;
+            while(server.TryGetDisconnect(out ended))
+            {
+                lastDisconnect=ended+" 已断开";
+                noticeUntil=DateTime.UtcNow.AddSeconds(6);
+#if TEST
+                NoticeCount++;
+#endif
+                if(!SilentPreview) tray.ShowBalloonTip(3500,"AudioLink · 连接已断开",ended,ToolTipIcon.Info);
+            }
             bool live=server.Streaming;
             if(awake!=live)
             {
@@ -250,9 +305,12 @@ namespace MicLink
             status.Text=live?(server.Mode==Receiver.Duplex?"正在双向传音":server.HasSpeaker?
                 (server.SpeakerMuted?"已暂停共享":"正在向手机播放"):(quiet?"麦克风已静音":"正在接收麦克风")) :
                 pairing?"收到连接请求": reconnect?"等待手机重连":idle?"等待手机连接":"正在建立连接";
-            string tooltip="MicLink · "+status.Text;
+            string tooltip="AudioLink · "+status.Text;
             if(tray.Text!=tooltip) tray.Text=tooltip;
-            peer.Text=server.Error!=""?server.Error: idle?"打开手机上的 MicLink，选择这台电脑。":name;
+            string profile=live?server.MicProfile:"";
+            peer.Text=server.Error!=""?server.Error:idle?
+                (DateTime.UtcNow<noticeUntil?lastDisconnect:"打开手机上的 AudioLink，选择这台电脑。"):
+                (profile==""?name:profile+"   ·   "+name);
             devices.Enabled=sources.Enabled=refresh.Enabled=idle && !reconnect;
             bool local=LocalPlayback.Supported(server.Source);
             playback.Sync(server);

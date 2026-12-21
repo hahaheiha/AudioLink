@@ -21,7 +21,7 @@ namespace MicLink
         {
             receiver=server;
             Code=code;
-            Text="MicLink  ·  连接请求";
+            Text="AudioLink  ·  连接请求";
             Icon=icon;
             mode=server.Mode;
             bool mic=server.HasMic,speaker=server.HasSpeaker;

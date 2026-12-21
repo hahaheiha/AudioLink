@@ -91,7 +91,7 @@ public final class MainActivity extends Activity {
         });
         LinearLayout page=box(null);page.setPadding(dp(22),dp(16),dp(22),dp(30));
         scroll.addView(page,-1,-2);
-        text(page,"MicLink",29,INK,true);
+        text(page,"AudioLink",29,INK,true);
         text(page,"无线麦克风   /   手机扬声器",14,GRAY,false).setPadding(0,0,0,dp(16));
         LinearLayout hero=box(page);hero.setBackground(shape(INK,20));
         hero.setPadding(dp(19),dp(16),dp(19),dp(16));
@@ -122,7 +122,7 @@ public final class MainActivity extends Activity {
         voice.setText("通话语音");
         voice.setTextSize(17);voice.setTextColor(INK);
         voice.setTypeface(Typeface.DEFAULT_BOLD);
-        voice.setChecked(getPreferences(MODE_PRIVATE).getBoolean("voice",false));
+        voice.setChecked(getPreferences(MODE_PRIVATE).getBoolean("voice",true));
         idle.addView(voice,-1,dp(48));
         voiceHint=text(idle,"",14,GRAY,false);
         voiceHint.setPadding(0,0,0,dp(14));
@@ -133,7 +133,7 @@ public final class MainActivity extends Activity {
         voiceHint.setText(modeDescription(voice.isChecked()));
         choose(getPreferences(MODE_PRIVATE).getInt("mode",Link.MIC));
         text(idle,"局域网电脑",18,INK,true);
-        hint=text(idle,"正在搜索，请打开电脑端 MicLink。",14,GRAY,false);
+        hint=text(idle,"正在搜索，请打开电脑端 AudioLink。",14,GRAY,false);
         list=box(idle);
         button(idle,"重新搜索",false,v->{
             if (scan!=null && scan.isAlive()) scan.refresh(); else beginSearch();
@@ -149,7 +149,7 @@ public final class MainActivity extends Activity {
         idle.addView(manual,-1,dp(50));
         button(idle,"连接此地址",true,v->connect(manual.getText().toString().trim()));
         text(page,"锁屏传音",17,INK,true).setPadding(0,dp(24),0,dp(4));
-        text(page,"请允许后台运行，并将 MicLink 的电池用量设为「无限制」。接通后即可锁屏，通知栏可静音或停止。",14,GRAY,false);
+        text(page,"请允许后台运行，并将 AudioLink 的电池用量设为「无限制」。接通后即可锁屏，通知栏可静音或停止。",14,GRAY,false);
         battery=button(page,"打开电池设置",false,v->{
             try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
             catch (ActivityNotFoundException ex) { appSettings(); }
@@ -166,7 +166,7 @@ public final class MainActivity extends Activity {
                 android.net.Uri.parse("package:"+getPackageName())));
     }
     private String modeDescription(boolean enabled) {
-        return enabled?"优先使用系统通话麦克风，尝试开启降噪、回声消除和自动增益。":"普通麦克风，沿用手机默认的录音处理。";
+        return enabled?"当前模式 · 通话语音\n按手机能力启用降噪、回声消除和自动增益。":"当前模式 · 普通麦克风\n沿用手机默认的录音处理。";
     }
     private void choose(int selected) {
         mode=selected;
@@ -232,7 +232,7 @@ public final class MainActivity extends Activity {
     }
     private void renderList() {
         list.removeAllViews();
-        hint.setText(seen.isEmpty()?"正在搜索，请打开电脑端 MicLink。":"点选电脑，在电脑弹窗确认后自动传音。");
+        hint.setText(seen.isEmpty()?"正在搜索，请打开电脑端 AudioLink。":"点选电脑，在电脑弹窗确认后自动传音。");
         for (String ip:seen.keySet()) {
             Button b=button(list,names.get(ip)+"   ·   "+ip,true,v->connect(ip));
             b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
@@ -249,7 +249,7 @@ public final class MainActivity extends Activity {
             meter.invalidate();playMeter.invalidate();
             idle.setVisibility(active?View.GONE:View.VISIBLE);
             processing.setVisibility(live?View.VISIBLE:View.GONE);
-            processing.setText(MicService.processing);
+            processing.setText((MicService.microphone()?"当前模式 · ":"")+MicService.processing);
             stop.setVisibility(active?View.VISIBLE:View.GONE);
             mute.setVisibility(live && MicService.microphone()?View.VISIBLE:View.GONE);
             mute.setText(MicService.muted?"开启麦克风":"麦克风静音");
@@ -268,7 +268,7 @@ public final class MainActivity extends Activity {
         try {
             WifiManager manager=getApplicationContext().getSystemService(WifiManager.class);
             if (manager!=null) {
-                multicast=manager.createMulticastLock("MicLink:search");
+                multicast=manager.createMulticastLock("AudioLink:search");
                 multicast.acquire();
             }
         } catch (SecurityException ignored) {}

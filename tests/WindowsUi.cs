@@ -47,12 +47,27 @@ namespace MicLink
             try { Test(); return 0; }
             catch(Exception e) { Console.Error.WriteLine(e);return 1; }
         }
+        static void CloseWith(App form,Action<ClosePrompt> respond)
+        {
+            Exception failed=null;
+            bool prompted=false;
+            form.BeginInvoke(new Action(delegate {
+                var dialog=Application.OpenForms.OfType<ClosePrompt>().Single();
+                prompted=true;
+                try {respond(dialog);}
+                catch(Exception e) {failed=e;dialog.Close();}
+            }));
+            form.Close();
+            if(failed!=null) throw failed;
+            if(!prompted) throw new Exception("Close prompt missing");
+        }
         static void Test()
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            string path=System.IO.Path.GetFullPath("build/close-"+Guid.NewGuid()+".txt");
             using(var pc=new Receiver())
-            using(var form=new App(pc) {SilentPreview=true,Opacity=0,ShowInTaskbar=false})
+            using(var form=new App(pc,path) {SilentPreview=true,Opacity=0,ShowInTaskbar=false})
             {
                 form.Show();
                 Application.DoEvents();
@@ -68,7 +83,19 @@ namespace MicLink
                     if(!pc.MuteLocal || !checks[1].Enabled) throw new Exception("Restore settings");
                 }
                 Snap(form,"main");
-                form.Close();
+                CloseWith(form,dialog=>{
+                    if(dialog.Choice!=CloseAction.Exit || dialog.Remember) throw new Exception("Close defaults");
+                    Snap(dialog,"close");
+                    dialog.Controls.OfType<CheckBox>().Single().Checked=true;
+                    dialog.Close();
+                });
+                if(!form.Visible || new ClosePreference(path).Action!=CloseAction.Ask) throw new Exception("Cancel failed");
+                CloseWith(form,dialog=>{
+                    dialog.Controls.OfType<RadioButton>().Single(b=>!b.Checked).Checked=true;
+                    dialog.Controls.OfType<CheckBox>().Single().Checked=true;
+                    dialog.AcceptButton.PerformClick();
+                });
+                if(new ClosePreference(path).Action!=CloseAction.Tray) throw new Exception("Tray preference");
                 if(form.IsDisposed || form.Visible) throw new Exception("Close-to-tray failed");
                 for(int pass=0;pass<4;pass++)
                 using(var tcp=new TcpClient("127.0.0.1",Receiver.Port))
@@ -78,7 +105,7 @@ namespace MicLink
                     ssl.AuthenticateAsClient("MicLink",null,SslProtocols.Tls12,false);
                     var nonce=new byte[32];
                     using(var rng=RandomNumberGenerator.Create()) rng.GetBytes(nonce);
-                    byte[] label=System.Text.Encoding.ASCII.GetBytes("Android Phone");
+                    byte[] label=System.Text.Encoding.ASCII.GetBytes(pass==3?"Android Phone\0\u0001":"Android Phone");
                     ssl.WriteByte((byte)(pass==3?1:pass+1));ssl.Write(nonce,0,nonce.Length);
                     ssl.WriteByte((byte)label.Length);ssl.Write(label,0,label.Length);
                     if(ssl.ReadByte()!=1) throw new Exception("Expected pairing");
@@ -100,10 +127,13 @@ namespace MicLink
                         continue;
                     }
                     prompt.Controls.OfType<Button>().Single(b=>b.Text=="允许连接").PerformClick();
-                    if(ssl.ReadByte()!=2 || !pc.Streaming || form.Visible) throw new Exception("Single approval failed");
+                    if(ssl.ReadByte()!=7 || !pc.Streaming || form.Visible) throw new Exception("Single approval failed");
+                    ssl.WriteByte(1);
                     form.RestoreWindow();
                     Application.DoEvents();
                     if(!form.Visible) throw new Exception("Restore failed");
+                    Await(()=>form.Controls.OfType<Label>().Any(l=>l.Text.StartsWith("通话语音")),"Missing profile");
+                    Snap(form,"voice");
                     var packet=new byte[961];packet[0]=1;
                     for(int j=0;j<50;j++)
                     {
@@ -114,10 +144,29 @@ namespace MicLink
                         if(j%25==24 && ssl.ReadByte()!=2) throw new Exception("Heartbeat lost");
                     }
                     if(!pc.Streaming || pc.Frames!=50 || form.Visible) throw new Exception("Stream interrupted");
+                    if(form.NoticeCount!=0) throw new Exception("False disconnect");
+                    ssl.WriteByte(0);
+                    Await(()=>form.NoticeCount==1,"Missing disconnect while hidden");
+                    form.RestoreWindow();
+                    Await(()=>form.Controls.OfType<Label>().Any(l=>l.Text.EndsWith("已断开")),"Missing disconnect status");
                     form.ExitProgram();
                     if(!form.IsDisposed) throw new Exception("Exit failed");
                 }
             }
+            new ClosePreference(path).Save(CloseAction.Ask);
+            using(var pc=new Receiver())
+            using(var form=new App(pc,path) {SilentPreview=true,Opacity=0,ShowInTaskbar=false})
+            {
+                form.Show();
+                CloseWith(form,dialog=>{
+                    dialog.Controls.OfType<CheckBox>().Single().Checked=true;
+                    dialog.AcceptButton.PerformClick();
+                });
+                if(!form.IsDisposed || new ClosePreference(path).Action!=CloseAction.Exit)
+                    throw new Exception("Default exit failed");
+            }
+            System.IO.File.Delete(path);
+            Console.WriteLine("Close prompt, cancel, remember, default exit and disconnect notification OK");
             Console.WriteLine("DPI 100/125/150/200%, tray approval, reject, restore, streaming while hidden, exit OK");
         }
     }

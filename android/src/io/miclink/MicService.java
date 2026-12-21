@@ -19,6 +19,7 @@ public final class MicService extends Service {
     static String label(int m) { return m==Link.MIC?"手机麦克风":m==Link.SPEAKER?"手机扬声器":"双向传音"; }
     static volatile String title="等待连接", host="", code="", processing="";
     private boolean preferVoice;
+    private volatile String micProfile="";
     static volatile int peak;
     private Link link;
     private PowerManager.WakeLock cpu;
@@ -39,8 +40,8 @@ public final class MicService extends Service {
         PendingIntent home=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b=new Notification.Builder(this,CHANNEL)
-                .setSmallIcon(R.drawable.mic).setContentTitle("MicLink  ·  "+title)
-                .setContentText(host+"   ·   点按查看连接").setOnlyAlertOnce(true)
+                .setSmallIcon(R.drawable.mic).setContentTitle("AudioLink  ·  "+title)
+                .setContentText(live && microphone()?micProfile+"   ·   "+host:host+"   ·   点按查看连接").setOnlyAlertOnce(true)
                 .setContentIntent(home).setOngoing(true).setCategory(Notification.CATEGORY_SERVICE);
         if (live && microphone()) b.addAction(new Notification.Action.Builder(null,muted?"开启麦克风":"麦克风静音",action(MUTE)).build());
         if (live && speaker()) b.addAction(new Notification.Action.Builder(null,silenced?"恢复播放":"播放静音",action(SILENCE)).build());
@@ -68,7 +69,7 @@ public final class MicService extends Service {
             mode=intent.getIntExtra("mode",Link.MIC);
             link=new Link(mode);
             running=true;
-            preferVoice=intent.getBooleanExtra("voice",false);
+            preferVoice=intent.getBooleanExtra("voice",true);
             host=intent.getStringExtra("address");
             title="正在连接";
             muted=silenced=false;
@@ -83,11 +84,11 @@ public final class MicService extends Service {
                 } else if (Build.VERSION.SDK_INT==29 && mode==Link.SPEAKER) {
                     startForeground(7,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
                 } else startForeground(7,notification());
-                cpu=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"MicLink:audio");
+                cpu=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"AudioLink:audio");
                 cpu.acquire();
                 WifiManager manager=getApplicationContext().getSystemService(WifiManager.class);
                 if (manager!=null) {
-                    wifi=manager.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF,"MicLink:wifi");
+                    wifi=manager.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF,"AudioLink:wifi");
                     wifi.acquire();
                 }
                 worker=new Thread(this::transmit,"miclink-stream");
@@ -161,7 +162,9 @@ public final class MicService extends Service {
         try (Capture capture=Capture.open(preferVoice,Math.max(min*2,Link.FRAME*6))) {
             AudioRecord recorder=capture.recorder;
             if (ending) return;
+            micProfile=capture.profile(preferVoice);
             processing=capture.describe(preferVoice);
+            link.reportProfile(stream,capture.voice,preferVoice);
             live=true;
             state(label(mode));
             byte[] pcm=new byte[Link.FRAME+1];
