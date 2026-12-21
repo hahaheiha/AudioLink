@@ -13,3 +13,4 @@ local.properties
 *.apk
 *.exe
 /MicLink-*.zip
+/dist/使用说明.txt

@@ -12,11 +12,14 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 final class Link {
     static final int PORT = 43961;
     static final int FRAME = 960;
+    static final int MIC = 1, SPEAKER = 2, BOTH = 3;
+    static final int STEREO_BYTES = FRAME * 2;
     static final int AUDIO = 1, STOP = 0;
 
     interface Listener {
         void pairing(String code);
         void ready(OutputStream out) throws IOException;
+        default void play(byte[] pcm) throws IOException { throw new End("未启用扬声器"); }
     }
 
     static final class End extends IOException {
@@ -29,7 +32,13 @@ final class Link {
     private volatile boolean stopped;
     private volatile String failure;
 
-    Link() { new SecureRandom().nextBytes(token); }
+    private final int mode;
+    Link() { this(MIC); }
+    Link(int mode) {
+        if (mode<MIC || mode>BOTH) throw new IllegalArgumentException("unknown mode");
+        this.mode=mode;
+        new SecureRandom().nextBytes(token);
+    }
 
     void close() {
         stopped = true;
@@ -42,6 +51,7 @@ final class Link {
         int value = in.read();
         if (value == 3) throw new End("电脑已断开或配对超时");
         if (value == 4) throw new IOException("电脑正忙");
+        if (value == 6) throw new End("电脑音频设备不可用，请刷新后重连");
         if (value < 0) throw new EOFException();
         return value;
     }
@@ -83,12 +93,18 @@ final class Link {
             byte[] label = model.getBytes(UTF_8);
             if (label.length == 0 || label.length > 128) label = "Android".getBytes(UTF_8);
             ByteArrayOutputStream hello = new ByteArrayOutputStream();
-            hello.write(1); hello.write(token); hello.write(label.length); hello.write(label);
+            hello.write(mode); hello.write(token); hello.write(label.length); hello.write(label);
             output.write(hello.toByteArray());
-            int reply = control(input);
+            int reply;
+            try { reply=control(input); }
+            catch (EOFException e) {
+                if (mode!=MIC && pinned==null) throw new End("请确认电脑端已更新到 1.2");
+                throw e;
+            }
             if (reply == 1) {
                 MessageDigest sha = MessageDigest.getInstance("SHA-256");
                 sha.update(cert);
+                if (mode!=MIC) sha.update((byte)mode);
                 byte[] hash = sha.digest(token);
                 int number = ((hash[0]&255)<<16) | ((hash[1]&255)<<8) | (hash[2]&255);
                 listener.pairing(String.format(Locale.ROOT,"%06d",number%1000000));
@@ -103,15 +119,26 @@ final class Link {
             if (reply != 2 || pinned == null) throw new End("请在电脑上重新配对");
             if (stopped) throw new End("已停止");
             tls.setSoTimeout(4500);
-            // A missing ACK also interrupts a blocked audio write when Wi-Fi disappears.
+            // One reader handles all downlink packets and heartbeats. Closing raw
+            // also interrupts a blocked upload if the Wi-Fi connection goes away.
             Thread watchdog = new Thread(() -> {
                 try {
-                    while (!stopped && control(input) == 2) {}
+                    DataInputStream down=new DataInputStream(input);
+                    byte[] pcm=new byte[STEREO_BYTES];
+                    while (!stopped && active==raw) {
+                        int type=control(down);
+                        if (type==2) continue;
+                        if (type!=5 || (mode&SPEAKER)==0) throw new End("音频协议不匹配");
+                        down.readFully(pcm);
+                        if (!stopped && active==raw) listener.play(pcm);
+                    }
                 } catch (End e) {
                     if (active == raw) failure = e.getMessage();
+                } catch (RuntimeException failed) {
+                    if (active == raw) failure = "手机播放设备不可用";
                 } catch (IOException ignored) {
                 } finally { abort(raw); }
-            }, "miclink-ack");
+            }, "miclink-downlink");
             watchdog.setDaemon(true);
             watchdog.start();
             try { listener.ready(output); }

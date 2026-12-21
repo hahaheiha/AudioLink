@@ -8,10 +8,18 @@ namespace MicLink
     {
         public readonly int Id;
         public readonly string Name;
-        public Endpoint(int id, string name) { Id = id; Name = name; }
+        public readonly string DeviceId;
+        public Endpoint(int id, string name,string key) { Id = id; Name = name; DeviceId=key; }
         public bool Steam { get { return Name.IndexOf("Steam Streaming Mic", StringComparison.OrdinalIgnoreCase) >= 0; } }
-        public bool Cable { get { return Name.StartsWith("CABLE Input", StringComparison.OrdinalIgnoreCase); } }
-        public override string ToString() { return Steam ? "Steam Streaming Microphone" : Name; }
+        public bool Cable { get { return Name.StartsWith("CABLE Input", StringComparison.OrdinalIgnoreCase) ||
+            (Name.IndexOf("VB-Audio Virtual",StringComparison.OrdinalIgnoreCase)>=0 && !Name.StartsWith("CABLE In 16",StringComparison.OrdinalIgnoreCase)); } }
+        public bool VirtualCable { get {return Cable || Name.StartsWith("CABLE In 16",StringComparison.OrdinalIgnoreCase);} }
+        public override string ToString() { return Steam ? "Steam Streaming Microphone" : Cable ? "CABLE Input (VB-Audio Virtual Cable)" : Name; }
+        public bool Same(Endpoint other)
+        {
+            return other!=null && (DeviceId!=null ? String.Equals(DeviceId,other.DeviceId,StringComparison.OrdinalIgnoreCase) :
+                Id==other.Id && Name==other.Name);
+        }
     }
 
     // winmm retains both pointers until WHDR_DONE. Keep a bounded pool of 10 ms buffers.
@@ -46,6 +54,22 @@ namespace MicLink
             public IntPtr next, reserved;
         }
         [DllImport(Lib)] static extern int waveOutGetNumDevs();
+        [DllImport(Lib)] static extern int waveOutMessage(IntPtr id,int message,IntPtr param,IntPtr length);
+        // DRV_QUERYFUNCTIONINSTANCEID maps WinMM indices to stable WASAPI endpoint IDs.
+        static string GetKey(int id)
+        {
+            var size=Marshal.AllocHGlobal(4);
+            try
+            {
+                if(waveOutMessage(new IntPtr(id),0x812,size,IntPtr.Zero)!=0) return null;
+                int n=Marshal.ReadInt32(size);
+                if(n<4 || n>65536) return null;
+                var buffer=Marshal.AllocHGlobal(n);
+                try {return waveOutMessage(new IntPtr(id),0x811,buffer,new IntPtr(n))==0?Marshal.PtrToStringUni(buffer):null;}
+                finally {Marshal.FreeHGlobal(buffer);}
+            }
+            finally {Marshal.FreeHGlobal(size);}
+        }
         [DllImport(Lib)] static extern int waveOutGetDevCapsW(IntPtr id, out Caps caps, int size);
         [DllImport(Lib)] static extern int waveOutOpen(out IntPtr h, int id, ref Format fmt, IntPtr cb, IntPtr instance, int flags);
         [DllImport(Lib)] static extern int waveOutPrepareHeader(IntPtr h, IntPtr header, int size);
@@ -61,7 +85,7 @@ namespace MicLink
             {
                 Caps c;
                 if (waveOutGetDevCapsW(new IntPtr(i),out c,Marshal.SizeOf(typeof(Caps)))==0)
-                    list.Add(new Endpoint(i,c.name));
+                    list.Add(new Endpoint(i,c.name,GetKey(i)));
             }
             return list;
         }

@@ -2,19 +2,25 @@ package io.miclink;
 
 import android.app.*;
 import android.content.*;
+import android.content.pm.ServiceInfo;
 import android.media.*;
 import android.net.wifi.WifiManager;
 import android.os.*;
 import java.io.*;
 
 public final class MicService extends Service {
-    static final String STOP="io.miclink.STOP", MUTE="io.miclink.MUTE";
+    static final String STOP="io.miclink.STOP", MUTE="io.miclink.MUTE", SILENCE="io.miclink.SILENCE";
     static final String CHANNEL="transmission";
-    static volatile boolean running, live, muted;
+    static volatile boolean running, live, muted, silenced;
+    static volatile int mode=Link.MIC, speakerPeak;
+    static volatile long lastAudio;
+    static boolean microphone() { return (mode&Link.MIC)!=0; }
+    static boolean speaker() { return (mode&Link.SPEAKER)!=0; }
+    static String label(int m) { return m==Link.MIC?"手机麦克风":m==Link.SPEAKER?"手机扬声器":"双向传音"; }
     static volatile String title="等待连接", host="", code="", processing="";
     private boolean preferVoice;
     static volatile int peak;
-    private final Link link=new Link();
+    private Link link;
     private PowerManager.WakeLock cpu;
     private WifiManager.WifiLock wifi;
     private NotificationManager notifications;
@@ -36,7 +42,8 @@ public final class MicService extends Service {
                 .setSmallIcon(R.drawable.mic).setContentTitle("MicLink  ·  "+title)
                 .setContentText(host+"   ·   点按查看连接").setOnlyAlertOnce(true)
                 .setContentIntent(home).setOngoing(true).setCategory(Notification.CATEGORY_SERVICE);
-        if (live) b.addAction(new Notification.Action.Builder(null,muted?"取消静音":"静音",action(MUTE)).build());
+        if (live && microphone()) b.addAction(new Notification.Action.Builder(null,muted?"开启麦克风":"麦克风静音",action(MUTE)).build());
+        if (live && speaker()) b.addAction(new Notification.Action.Builder(null,silenced?"恢复播放":"播放静音",action(SILENCE)).build());
         b.addAction(new Notification.Action.Builder(null,"停止",action(STOP)).build());
         return b.build();
     }
@@ -51,22 +58,31 @@ public final class MicService extends Service {
         String verb=intent==null?STOP:intent.getAction();
         if (STOP.equals(verb)) {
             finish("已停止");
-        } else if (MUTE.equals(verb)) {
+        } else if (MUTE.equals(verb) || SILENCE.equals(verb)) {
             if (live) {
-                muted=!muted;
-                state(muted?"麦克风已静音":"正在传音");
+                if (MUTE.equals(verb) && microphone()) muted=!muted;
+                if (SILENCE.equals(verb) && speaker()) silenced=!silenced;
+                state(label(mode));
             } else if (!running) stopSelf();
         } else if (!running && !ending) {
+            mode=intent.getIntExtra("mode",Link.MIC);
+            link=new Link(mode);
             running=true;
             preferVoice=intent.getBooleanExtra("voice",false);
             host=intent.getStringExtra("address");
             title="正在连接";
-            muted=false;
+            muted=silenced=false;
             notifications=getSystemService(NotificationManager.class);
-            notifications.createNotificationChannel(new NotificationChannel(CHANNEL,"麦克风连接",
+            notifications.createNotificationChannel(new NotificationChannel(CHANNEL,"无线传音",
                     NotificationManager.IMPORTANCE_LOW));
             try {
-                startForeground(7,notification());
+                if (Build.VERSION.SDK_INT>=30) {
+                    int types=(microphone()?ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE:0)
+                            |(speaker()?ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK:0);
+                    startForeground(7,notification(),types);
+                } else if (Build.VERSION.SDK_INT==29 && mode==Link.SPEAKER) {
+                    startForeground(7,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+                } else startForeground(7,notification());
                 cpu=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"MicLink:audio");
                 cpu.acquire();
                 WifiManager manager=getApplicationContext().getSystemService(WifiManager.class);
@@ -76,7 +92,7 @@ public final class MicService extends Service {
                 }
                 worker=new Thread(this::transmit,"miclink-stream");
                 worker.start();
-            } catch (RuntimeException e) { finish("请授权麦克风并从前台启动"); }
+            } catch (RuntimeException e) { finish("请检查权限并在应用前台连接"); }
         }
         return START_NOT_STICKY;
     }
@@ -85,7 +101,7 @@ public final class MicService extends Service {
         boolean connected=false;
         int attempts=0;
         while (!ending) {
-            try {
+            try (Playback player=speaker()?new Playback(getSystemService(AudioManager.class)):null) {
                 link.run(host,Build.MODEL,new Link.Listener() {
                     public void pairing(String digits) {
                         code=digits;
@@ -93,7 +109,29 @@ public final class MicService extends Service {
                     }
                     public void ready(OutputStream out) throws IOException {
                         code="";
-                        if (!ending) record(out);
+                        if (ending) return;
+                        if (player!=null) player.start();
+                        if (microphone()) record(out);
+                        else {
+                            processing="电脑声音  ·  48 kHz 立体声";
+                            live=true;
+                            state(label(mode));
+                            while (!ending) {
+                                out.write(2);
+                                SystemClock.sleep(180);
+                            }
+                            out.write(Link.STOP);
+                            out.flush();
+                        }
+                    }
+                    public void play(byte[] pcm) throws IOException {
+                        if (ending || player==null) return;
+                        player.write(pcm,silenced);
+                        int max=0;
+                        for (int i=0;i<pcm.length;i+=2)
+                            max=Math.max(max,Math.abs((pcm[i+1]<<8)|(pcm[i]&255)));
+                        speakerPeak=max;
+                        lastAudio=SystemClock.elapsedRealtime();
                     }
                 });
             } catch (Link.End e) {
@@ -104,7 +142,7 @@ public final class MicService extends Service {
                 if (live) { connected=true; attempts=0; }
                 live=false;
                 code="";
-                peak=0;
+                peak=speakerPeak=0;
                 if (++attempts>(connected?50:3)) {
                     ui.post(() -> finish("连接失败，请检查网络和电脑防火墙"));
                     return;
@@ -125,7 +163,7 @@ public final class MicService extends Service {
             if (ending) return;
             processing=capture.describe(preferVoice);
             live=true;
-            state(muted?"麦克风已静音":"正在传音");
+            state(label(mode));
             byte[] pcm=new byte[Link.FRAME+1];
             short[] samples=new short[Link.FRAME/2];
             pcm[0]=Link.AUDIO;
@@ -160,8 +198,8 @@ public final class MicService extends Service {
         ending=true;
         // Let the capture thread signal an intentional stop, with a hard deadline
         // in case the network write is blocked.
-        if (live) ui.postDelayed(link::close,350);
-        else {
+        if (live && link!=null) ui.postDelayed(link::close,350);
+        else if (link!=null) {
             link.close();
             if (worker!=null) worker.interrupt();
         }
@@ -170,7 +208,7 @@ public final class MicService extends Service {
         stopForeground(STOP_FOREGROUND_REMOVE);
         live=running=false;
         code=host=processing="";
-        peak=0;
+        peak=speakerPeak=0;
         title=reason;
         stopSelf();
     }

@@ -9,52 +9,61 @@ namespace MicLink
         public readonly string Code;
         readonly Receiver receiver;
         readonly ComboBox outputs=new ComboBox();
+        readonly ComboBox sources=new ComboBox();
+        readonly int mode;
         readonly Button accept;
         readonly Label prompt;
         readonly DateTime started=DateTime.UtcNow;
         bool resolved;
 
-        public PairPrompt(Receiver server,string code,string phone,Icon icon,Action<Endpoint> selected)
+        public PairPrompt(Receiver server,string code,string phone,Icon icon,Action selected)
         {
             receiver=server;
             Code=code;
             Text="MicLink  ·  连接请求";
             Icon=icon;
-            ClientSize=new Size(456,348);
+            mode=server.Mode;
+            bool mic=server.HasMic,speaker=server.HasSpeaker;
+            int extra=mode==Receiver.Duplex?75:0;
+            ClientSize=new Size(456,384+extra);
             MinimizeBox=false;
             TopMost=true;
             var ink=Color.FromArgb(20,36,58);
             var gray=Color.FromArgb(77,96,122);
             var blue=Color.FromArgb(33,90,225);
-            Caption("允许手机连接？",26,17,402,39,22,ink,true);
+            Caption(!speaker?"接收手机麦克风？":mic?"允许双向传音？":"向手机共享电脑声音？",26,17,402,39,22,ink,true);
             Caption(phone,27,58,401,29,15,gray,false);
             var digits=Caption(code,28,100,400,64,32,Color.FromArgb(84,230,188),true);
             digits.BackColor=ink;
             digits.TextAlign=ContentAlignment.MiddleCenter;
-            prompt=Caption("",27,172,405,31,14,gray,false);
-            outputs.Bounds=new Rectangle(28,212,400,35);
-            outputs.Font=Face(15,false);
-            outputs.DropDownStyle=ComboBoxStyle.DropDownList;
-            Controls.Add(outputs);
+            prompt=Caption("",27,248+extra,405,39,14,gray,false);
             var devices=WaveSink.Devices();
-            outputs.Items.AddRange(devices.ToArray());
-            var current=server.Output;
-            if(current!=null) outputs.SelectedIndex=devices.FindIndex(d=>d.Id==current.Id && d.Name==current.Name);
+            if(mic) Selector(outputs,devices,server.Output,175,"手机麦克风  →  电脑输出");
+            if(speaker) Selector(sources,devices.FindAll(d=>d.DeviceId!=null),server.Source,175+extra,"共享此设备的所有声音  →  手机");
             var reject=Choice("拒绝",28,144,Color.FromArgb(228,236,252),blue);
             reject.Click+=delegate {Close();};
             CancelButton=reject;
             accept=Choice("允许连接",184,244,blue,Color.White);
             accept.Click+=delegate
             {
-                var endpoint=outputs.SelectedItem as Endpoint;
-                if(endpoint==null) return;
-                if(receiver.Allow(Code,endpoint)) selected(endpoint);
+                if(receiver.Allow(Code,outputs.SelectedItem as Endpoint,sources.SelectedItem as Endpoint,mode)) selected();
                 Dismiss();
             };
             outputs.SelectedIndexChanged+=delegate {UpdateTime();};
+            sources.SelectedIndexChanged+=delegate {UpdateTime();};
             UpdateTime();
             // A newly opened request must not accept a stray Enter key.
             ActiveControl=reject;
+        }
+        void Selector(ComboBox box,System.Collections.Generic.List<Endpoint> list,Endpoint current,int y,string label)
+        {
+            Caption(label,27,y,405,27,14,Color.FromArgb(20,36,58),true);
+            box.Bounds=new Rectangle(28,y+31,400,35);
+            box.Font=Face(15,false);
+            box.DropDownStyle=ComboBoxStyle.DropDownList;
+            Controls.Add(box);
+            box.Items.AddRange(list.ToArray());
+            if(current!=null) box.SelectedIndex=list.FindIndex(d=>d.Same(current));
         }
 
         Label Caption(string text,int x,int y,int w,int h,int size,Color color,bool bold)
@@ -66,7 +75,7 @@ namespace MicLink
         }
         Button Choice(string text,int x,int w,Color background,Color foreground)
         {
-            var button=new Button {Bounds=new Rectangle(x,271,w,49),Text=text,Font=Face(15,true),
+            var button=new Button {Bounds=new Rectangle(x,ClientSize.Height-78,w,49),Text=text,Font=Face(15,true),
                 BackColor=background,ForeColor=foreground,FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand};
             button.FlatAppearance.BorderSize=0;
             Controls.Add(button);
@@ -74,9 +83,10 @@ namespace MicLink
         }
         public void UpdateTime()
         {
-            accept.Enabled=outputs.SelectedIndex>=0;
+            string error=Receiver.RouteError(mode,outputs.SelectedItem as Endpoint,sources.SelectedItem as Endpoint);
+            accept.Enabled=error=="";
             int left=Math.Max(0,45-(int)(DateTime.UtcNow-started).TotalSeconds);
-            prompt.Text=accept.Enabled?"核对手机配对码后允许连接   ·   "+left+" 秒":"请先选择音频输出设备";
+            prompt.Text=accept.Enabled?"核对手机配对码后允许连接   ·   "+left+" 秒":error;
         }
         public void Dismiss() {resolved=true;Close();}
         protected override void OnFormClosing(FormClosingEventArgs e)

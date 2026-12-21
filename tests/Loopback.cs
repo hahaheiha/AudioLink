@@ -80,6 +80,17 @@ namespace MicLink
                         if(pass==3) ssl.WriteByte(0);
                     }
                     Expect(SpinWait.SpinUntil(()=>pc.Peer=="",2500),"Peer cleanup");
+                    if(pass==0)
+                    {
+                        using(var client=new TcpClient("127.0.0.1",Receiver.Port))
+                        using(var test=new SslStream(client.GetStream(),false,(s,c,h,e)=>true))
+                        {
+                            client.ReceiveTimeout=3000;
+                            test.AuthenticateAsClient("MicLink",null,SslProtocols.Tls12,false);
+                            test.WriteByte(Receiver.Duplex);test.Write(token,0,32);test.WriteByte(1);test.WriteByte(65);
+                            Expect(test.ReadByte()==3 && !pc.Streaming,"Cannot add speaker on microphone resume");
+                        }
+                    }
                     if(pass==3) Expect(!pc.CanResume,"Phone stopped intentionally");
                 }
                 Console.WriteLine("Pairing, audio, reconnect and revocation OK");

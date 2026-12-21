@@ -10,11 +10,22 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace MicLink
 {
     sealed class Receiver : IDisposable
     {
+        public const int Mic=1, Speaker=2, Duplex=3;
+        public volatile int Mode=Mic;
+        public bool HasMic { get {return (Mode&Mic)!=0;} }
+        public bool HasSpeaker { get {return (Mode&Speaker)!=0;} }
+        public volatile Endpoint Source;
+        public volatile int SpeakerLevel,SpeakerFrames;
+        public volatile bool SpeakerMuted=false;
+        public DateTime Started;
+        Endpoint approvedSource,approvedOutput;
+        int approvedMode;
 #if TEST
         public const int Port=44961;
 #else
@@ -139,12 +150,23 @@ namespace MicLink
                 catch(SocketException) {if(!closing) Thread.Sleep(100);}
             }
         }
-        public bool Allow(string displayedCode,Endpoint selection=null)
+        public static string RouteError(int mode,Endpoint output,Endpoint source)
+        {
+            if((mode&Mic)!=0 && output==null) return "请选择麦克风输出设备";
+            if((mode&Speaker)!=0 && (source==null || String.IsNullOrEmpty(source.DeviceId))) return "请选择要共享的电脑播放设备";
+            if(mode==Duplex && (source.Same(output) || (source.VirtualCable && output.VirtualCable)))
+                return "请为两个方向选择不同设备，避免声音回传";
+            return "";
+        }
+        public bool Allow(string displayedCode,Endpoint selection=null,Endpoint source=null,int displayedMode=0)
         {
             lock(gate)
             {
-                if(pending==null || Code=="" || Code!=displayedCode || (selection??Output)==null) return false;
-                Output=selection??Output;
+                if(pending==null || Code=="" || Code!=displayedCode || (displayedMode!=0 && displayedMode!=Mode) ||
+                   RouteError(Mode,selection??Output,source??Source)!="") return false;
+                approvedOutput=Output=selection??Output;
+                approvedSource=Source=source??Source;
+                approvedMode=Mode;
                 trusted=pending;
                 expires=DateTime.UtcNow.AddMinutes(2);
                 Code="";
@@ -175,8 +197,12 @@ namespace MicLink
             using(var sha=SHA256.Create())
             {
                 byte[] raw=cert.RawData;
-                var all=new byte[raw.Length+token.Length];
-                raw.CopyTo(all,0);token.CopyTo(all,raw.Length);
+                // Bind the requested direction to the displayed code while keeping
+                // microphone-only sessions interoperable with 1.1.
+                var all=new byte[raw.Length+token.Length+(Mode==Mic?0:1)];
+                raw.CopyTo(all,0);
+                if(Mode!=Mic) all[raw.Length]=(byte)Mode;
+                token.CopyTo(all,all.Length-token.Length);
                 var hash=sha.ComputeHash(all);
                 return ((hash[0]*65536+hash[1]*256+hash[2])%1000000).ToString("D6");
             }
@@ -193,7 +219,8 @@ namespace MicLink
                 using(var ssl=new SslStream(tcp.GetStream(),false))
                 {
                     ssl.AuthenticateAsServer(cert,false,SslProtocols.Tls12,false);
-                    if(ssl.ReadByte()!=1) return;
+                    int mode=ssl.ReadByte();
+                    if(mode<Mic || mode>Duplex) return;
                     var nonce=new byte[32];
                     ReadAll(ssl,nonce);
                     string token=Convert.ToBase64String(nonce);
@@ -205,7 +232,9 @@ namespace MicLink
                     {
                         if(closing || token==blocked) {ssl.WriteByte(3); return;}
                         if(current!=null) {ssl.WriteByte(4); return;}
+                        if(token==trusted && approvedMode!=mode) {ssl.WriteByte(3);return;}
                         resume=token==trusted && DateTime.UtcNow<expires;
+                        Mode=mode;
                         current=token;
                         owner=true;
                         Error="";
@@ -246,36 +275,29 @@ namespace MicLink
                     lock(gate)
                     {
                         pending=null;
-                        if(trusted!=token || closing || Output==null) {ssl.WriteByte(3);return;}
+                        if(trusted!=token || closing || approvedMode!=mode) {ssl.WriteByte(3);return;}
                     }
-                    using(var sink=new WaveSink(Output.Id))
+                    try
                     {
-                        Frames=Drops=0;
-                        Streaming=true;
-                        ssl.WriteByte(2);
-                        var frame=new byte[WaveSink.FrameBytes];
-                        while(!closing)
+                        Endpoint target=HasMic ? WaveSink.Devices().Find(d=>d.Same(approvedOutput)) : null;
+                        if(HasMic && target==null) throw new InvalidOperationException("麦克风输出设备已断开");
+                        using(var capture=HasSpeaker?new LoopbackSource(approvedSource):null)
+                        using(var sink=HasMic?new WaveSink(target.Id):null)
                         {
-                            int type=ssl.ReadByte();
-                            if(type==0)
-                            {
-                                lock(gate) {blocked=token;trusted=null;}
-                                return;
-                            }
-                            if(type!=1) return;
-                            ReadAll(ssl,frame);
-                            lock(gate) if(token!=trusted) {ssl.WriteByte(3);return;}
-                            int peak=0;
-                            for(int k=0;k<frame.Length;k+=2)
-                            {
-                                int value=(short)(frame[k]|(frame[k+1]<<8));
-                                peak=Math.Max(peak,Math.Abs(value));
-                            }
-                            Level=peak;
-                            if(Muted) Array.Clear(frame,0,frame.Length);
-                            if(!sink.Write(frame)) Drops++;
-                            if(++Frames%25==0) ssl.WriteByte(2);
+                            Frames=Drops=SpeakerFrames=0;
+                            Started=DateTime.UtcNow;
+                            Streaming=true;
+                            ssl.WriteByte(2);
+                            if(capture==null) Receive(ssl,token,sink,true);
+                            else Share(tcp,ssl,token,sink,capture);
                         }
+                    }
+                    catch(Exception e)
+                    {
+                        if(!(e is System.Runtime.InteropServices.COMException || e is InvalidOperationException || e is NotSupportedException)) throw;
+                        Error="音频设备不可用，请刷新后重连";
+                        Disconnect();
+                        ssl.WriteByte(6);
                     }
                 }
             }
@@ -290,9 +312,76 @@ namespace MicLink
                 {
                     if(Streaming) expires=DateTime.UtcNow.AddMinutes(2);
                     else trusted=null;
-                    Streaming=false;Level=0;Peer="";Code="";pending=current=null;
+                    Streaming=false;Level=SpeakerLevel=0;Peer="";Code="";pending=current=null;
                 }
                 Interlocked.Decrement(ref clients);
+            }
+        }
+        bool Authorized(string token)
+        {
+            lock(gate) return !closing && trusted==token;
+        }
+        void Receive(SslStream ssl,string token,WaveSink sink,bool sendAcks)
+        {
+            var frame=new byte[WaveSink.FrameBytes];
+            while(!closing)
+            {
+                int type=ssl.ReadByte();
+                if(type==0)
+                {
+                    lock(gate) {blocked=token;trusted=null;}
+                    return;
+                }
+                if(type==2 && sink==null) continue;
+                if(type!=1 || sink==null) return;
+                ReadAll(ssl,frame);
+                if(!Authorized(token)) {if(sendAcks) ssl.WriteByte(3);return;}
+                int peak=0;
+                for(int k=0;k<frame.Length;k+=2)
+                {
+                    int value=(short)(frame[k]|(frame[k+1]<<8));
+                    peak=Math.Max(peak,Math.Abs(value));
+                }
+                Level=peak;
+                if(Muted) Array.Clear(frame,0,frame.Length);
+                if(!sink.Write(frame)) Drops++;
+                if(++Frames%25==0 && sendAcks) ssl.WriteByte(2);
+            }
+        }
+        void Share(TcpClient tcp,SslStream ssl,string token,WaveSink sink,LoopbackSource capture)
+        {
+            // Exactly one reader and one writer per SslStream. The downlink serves
+            // as its own heartbeat. Idle WASAPI endpoints produce no packets.
+            var reader=Task.Run(()=>Receive(ssl,token,sink,false));
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            Action<byte[],int> send=delegate(byte[] packet,int peak)
+            {
+                if(!Authorized(token) || reader.IsCompleted) return;
+                if(SpeakerMuted) Array.Clear(packet,1,packet.Length-1);
+                SpeakerLevel=SpeakerMuted?0:peak;
+                ssl.Write(packet,0,packet.Length);
+                SpeakerFrames++;
+                clock.Restart();
+            };
+            try
+            {
+                while(!reader.IsCompleted && Authorized(token))
+                {
+                    if(!capture.Pump(send)) Thread.Sleep(3);
+                    if(clock.ElapsedMilliseconds>200)
+                    {
+                        SpeakerLevel=0;
+                        ssl.WriteByte(2);
+                        clock.Restart();
+                    }
+                }
+                if(!Authorized(token)) ssl.WriteByte(3);
+            }
+            finally
+            {
+                if(!reader.IsCompleted)
+                    try {tcp.Client.Shutdown(SocketShutdown.Receive);} catch(SocketException) {}
+                try {reader.GetAwaiter().GetResult();} catch(IOException) {}
             }
         }
         public void Dispose()

@@ -61,7 +61,7 @@ namespace MicLink
                 Snap(form,"main");
                 form.Close();
                 if(form.IsDisposed || form.Visible) throw new Exception("Close-to-tray failed");
-                for(int pass=0;pass<2;pass++)
+                for(int pass=0;pass<4;pass++)
                 using(var tcp=new TcpClient("127.0.0.1",Receiver.Port))
                 using(var ssl=new SslStream(tcp.GetStream(),false,(s,c,h,e)=>true))
                 {
@@ -70,16 +70,16 @@ namespace MicLink
                     var nonce=new byte[32];
                     using(var rng=RandomNumberGenerator.Create()) rng.GetBytes(nonce);
                     byte[] label=System.Text.Encoding.ASCII.GetBytes("Android Phone");
-                    ssl.WriteByte(1);ssl.Write(nonce,0,nonce.Length);
+                    ssl.WriteByte((byte)(pass==3?1:pass+1));ssl.Write(nonce,0,nonce.Length);
                     ssl.WriteByte((byte)label.Length);ssl.Write(label,0,label.Length);
                     if(ssl.ReadByte()!=1) throw new Exception("Expected pairing");
                     ssl.WriteByte(1);
                     Await(()=>Application.OpenForms.OfType<PairPrompt>().Any(),"No prompt in tray");
                     var prompt=Application.OpenForms.OfType<PairPrompt>().Single();
                     if(pc.Streaming || prompt.Code!=pc.Code) throw new Exception("Unexpected permission");
-                    if(pass==0)
+                    if(pass<3)
                     {
-                        Snap(prompt,"request");
+                        Snap(prompt,new[]{"request","speaker","duplex"}[pass]);
                         prompt.Close();
                         if(ssl.ReadByte()!=3) throw new Exception("X must reject");
                         Await(()=>pc.Peer=="","Rejection cleanup");

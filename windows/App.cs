@@ -11,12 +11,14 @@ namespace MicLink
             Blue=Color.FromArgb(33,90,225), Green=Color.FromArgb(84,230,188);
         readonly Receiver server;
         readonly ComboBox devices=new ComboBox();
+        readonly ComboBox sources=new ComboBox();
         readonly Timer timer=new Timer();
         readonly Label status,peer,route,phones,addresses,details;
-        readonly Button stop,mute,refresh;
+        readonly Button stop,mute,refresh,quietSpeaker;
         readonly NotifyIcon tray=new NotifyIcon();
         readonly ContextMenuStrip trayMenu=new ContextMenuStrip();
         readonly ToolStripMenuItem trayMute=new ToolStripMenuItem("静音");
+        readonly ToolStripMenuItem traySpeaker=new ToolStripMenuItem("暂停共享声音");
         readonly ToolStripMenuItem trayStop=new ToolStripMenuItem("断开连接");
         PairPrompt request;
         bool exiting,notified;
@@ -25,8 +27,8 @@ namespace MicLink
 #else
         const bool SilentPreview=false;
 #endif
-        readonly Panel meter;
-        double level;
+        readonly Panel meter,speakerMeter;
+        double level,speakerLevel;
         int ticks;
         bool awake;
         [System.Runtime.InteropServices.DllImport("kernel32.dll")]
@@ -68,54 +70,67 @@ namespace MicLink
         public App(Receiver r)
         {
             server=r;
-            Text="MicLink 1.1  ·  无线麦克风";
-            ClientSize=new Size(588,623);
+            Text="MicLink 1.2  ·  无线音频";
+            ClientSize=new Size(588,650);
             Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             SetupTray();
             TextAt("MicLink",30,16,180,45,28,Ink,true);
-            TextAt("无线麦克风   /   Windows 接收端",318,24,245,30,15,Gray).TextAlign=ContentAlignment.MiddleRight;
+            TextAt("无线麦克风  /  手机扬声器",302,24,260,30,15,Gray).TextAlign=ContentAlignment.MiddleRight;
             status=TextAt("",48,93,490,42,24,Color.White,true);
-            peer=TextAt("",49,136,490,26,14,Color.FromArgb(191,207,230));
-            meter=new Panel {Bounds=new Rectangle(50,182,488,28),BackColor=Ink};
+            peer=TextAt("",49,132,490,24,14,Color.FromArgb(191,207,230));
+            meter=MakeMeter("手机麦克风",160,Green,()=>level);
+            speakerMeter=MakeMeter("电脑声音",189,Color.FromArgb(119,180,255),()=>speakerLevel);
+            details=TextAt("",48,218,493,24,13,Color.FromArgb(175,196,223));
+            TextAt("手机麦克风  →  电脑输出",30,264,381,31,16,Ink,true);
+            refresh=ActionAt("刷新设备",466,264,92,32,false,delegate { LoadDevices(); });
+            devices.Bounds=new Rectangle(30,303,528,36);
+            devices.Font=Face(16,false);devices.DropDownStyle=ComboBoxStyle.DropDownList;
+            devices.SelectedIndexChanged+=delegate
+            {
+                Endpoint d=devices.SelectedItem as Endpoint;
+                server.Output=d;
+                route.Text=d==null?"手机仅作扬声器时无需设置此项。":
+                    d.Steam?"通话软件的麦克风请选择 Steam Streaming Microphone。":
+                    d.Cable?"通话软件的麦克风请选择 CABLE Output。":
+                    "当前为直接试听，建议戴耳机以免产生回声。";
+            };
+            Controls.Add(devices);
+            route=TextAt("",30,333,531,26,13,Gray);
+            TextAt("电脑播放设备  →  手机扬声器",30,366,520,31,16,Ink,true);
+            sources.Bounds=new Rectangle(30,404,528,36);
+            sources.Font=Face(16,false);sources.DropDownStyle=ComboBoxStyle.DropDownList;
+            sources.SelectedIndexChanged+=delegate {server.Source=sources.SelectedItem as Endpoint;};
+            Controls.Add(sources);
+            TextAt("仅在允许共享后发送该设备上的声音，电脑仍可正常播放。",30,434,530,27,13,Gray);
+            TextAt("局域网设备",30,470,210,33,16,Ink,true);
+            ActionAt("搜索手机",466,470,92,32,false,delegate { server.Search(); phones.Text="正在搜索…"; ticks=0; });
+            phones=TextAt("",30,506,530,26,14,Ink);
+            addresses=TextAt("",30,533,530,25,13,Gray);
+            mute=ActionAt("麦克风静音",30,570,165,43,true,delegate { ToggleMute(); });
+            quietSpeaker=ActionAt("暂停共享声音",208,570,173,43,true,delegate { ToggleSpeaker(); });
+            stop=ActionAt("断开",394,570,164,43,false,delegate { server.Disconnect();UpdateView(); });
+            TextAt("关闭窗口后仍在托盘运行，右键托盘图标可退出。",30,616,530,26,13,Gray);
+            LoadDevices();
+            UpdateView();
+            timer.Tick+=delegate {UpdateView();};
+            timer.Start();
+        }
+        Panel MakeMeter(string title,int y,Color color,Func<double> value)
+        {
+            TextAt(title,49,y,94,25,13,color,true);
+            var meter=new Panel {Bounds=new Rectangle(147,y+6,392,14),BackColor=Ink};
             Controls.Add(meter);
             meter.Paint+=delegate(object sender,PaintEventArgs e)
             {
                 int count=49;
                 float step=(float)meter.Width/count;
                 using(var empty=new SolidBrush(Color.FromArgb(49,69,95)))
-                using(var good=new SolidBrush(Green))
+                using(var good=new SolidBrush(color))
                     for(int i=0;i<count;i++)
-                        e.Graphics.FillRectangle(i>=count*level ? (Brush)empty : i>=45 ? Brushes.Orange : good,
+                        e.Graphics.FillRectangle(i>=count*value() ? (Brush)empty : i>=45 ? Brushes.Orange : good,
                             i*step,0,step*.68f,meter.Height);
             };
-            details=TextAt("",48,214,493,26,13,Color.FromArgb(175,196,223));
-            TextAt("音频输出",30,271,240,31,17,Ink,true);
-            refresh=ActionAt("刷新设备",466,270,92,32,false,delegate { LoadDevices(); });
-            devices.Bounds=new Rectangle(30,313,528,36);
-            devices.Font=Face(16,false);devices.DropDownStyle=ComboBoxStyle.DropDownList;
-            devices.SelectedIndexChanged+=delegate
-            {
-                Endpoint d=devices.SelectedItem as Endpoint;
-                server.Output=d;
-                route.Text=d==null?"请先选择一个输出设备。":
-                    d.Steam?"会议软件的麦克风请选择「Steam Streaming Microphone」。":
-                    d.Cable?"会议软件的麦克风请选择「CABLE Output」。":
-                    "此设备用于试听。请使用耳机，避免扬声器回授。";
-            };
-            Controls.Add(devices);
-            route=TextAt("",30,349,531,30,14,Gray);
-            TextAt("局域网设备",30,394,210,33,17,Ink,true);
-            ActionAt("搜索手机",466,393,92,32,false,delegate { server.Search(); phones.Text="正在搜索…"; ticks=0; });
-            phones=TextAt("",30,431,530,54,14,Ink);
-            addresses=TextAt("",30,485,530,28,13,Gray);
-            mute=ActionAt("静音",30,536,253,51,true,delegate { ToggleMute(); });
-            stop=ActionAt("断开",298,536,260,51,false,delegate { server.Disconnect();UpdateView(); });
-            TextAt("关闭窗口后仍在托盘运行，右键托盘图标可退出。",30,592,530,26,13,Gray);
-            LoadDevices();
-            UpdateView();
-            timer.Interval=50;
-            timer.Tick+=delegate {UpdateView();};
-            timer.Start();
+            return meter;
         }
         void SetupTray()
         {
@@ -124,6 +139,8 @@ namespace MicLink
             trayMenu.Items.Add("打开 MicLink",null,delegate { RestoreWindow(); });
             trayMenu.Items.Add(new ToolStripSeparator());
             trayMenu.Items.Add(trayMute);
+            trayMenu.Items.Add(traySpeaker);
+            traySpeaker.Click+=delegate {ToggleSpeaker();};
             trayMenu.Items.Add(trayStop);
             trayMute.Click+=delegate {ToggleMute();};
             trayStop.Click+=delegate {server.Disconnect();UpdateView();};
@@ -136,6 +153,11 @@ namespace MicLink
         void ToggleMute()
         {
             if(server.Streaming) server.Muted=!server.Muted;
+            UpdateView();
+        }
+        void ToggleSpeaker()
+        {
+            if(server.Streaming && server.HasSpeaker) server.SpeakerMuted=!server.SpeakerMuted;
             UpdateView();
         }
         internal void RestoreWindow()
@@ -175,15 +197,7 @@ namespace MicLink
             if(code=="" || exiting) return;
             if(request==null)
             {
-                request=new PairPrompt(server,code,name,Icon,delegate(Endpoint choice)
-                {
-                    for(int i=0;i<devices.Items.Count;i++)
-                    {
-                        Endpoint item=(Endpoint)devices.Items[i];
-                        if(item.Id==choice.Id && item.Name==choice.Name) {devices.SelectedIndex=i;return;}
-                    }
-                    devices.SelectedIndex=devices.Items.Add(choice);
-                });
+                request=new PairPrompt(server,code,name,Icon,LoadDevices);
                 // An unowned window can accept a request even when the main form is hidden.
 #if TEST
                 if(SilentPreview) {request.Opacity=0;request.ShowInTaskbar=false;request.TopMost=false;}
@@ -195,15 +209,24 @@ namespace MicLink
         }
         void LoadDevices()
         {
-            string old=devices.Text;
+            var old=server.Output;
+            var source=server.Source;
             var list=WaveSink.Devices();
             devices.Items.Clear();
             devices.Items.AddRange(list.ToArray());
-            int index=list.FindIndex(d=>d.Name==old);
+            int index=list.FindIndex(d=>d.Same(old));
             if(index<0) index=list.FindIndex(d=>d.Cable);
             if(index<0) index=list.FindIndex(d=>d.Steam);
             devices.SelectedIndex=index;
-            if(index<0) {server.Output=null;route.Text="请选择虚拟音频设备，或用耳机试听。";}
+            if(index<0) {server.Output=null;route.Text="仅作扬声器无需此项。使用麦克风时可安装 VB-CABLE。";}
+            list.RemoveAll(d=>String.IsNullOrEmpty(d.DeviceId));
+            string key=LoopbackSource.DefaultId();
+            sources.Items.Clear();
+            sources.Items.AddRange(list.ToArray());
+            int shared=list.FindIndex(d=>d.Same(source));
+            if(shared<0) shared=list.FindIndex(d=>String.Equals(key,d.DeviceId,StringComparison.OrdinalIgnoreCase));
+            sources.SelectedIndex=shared;
+            if(shared<0) server.Source=null;
         }
         void UpdateView()
         {
@@ -221,27 +244,34 @@ namespace MicLink
             bool idle=name=="";
             bool quiet=server.Muted;
             bool reconnect=idle && server.CanResume;
-            status.Text=live?(quiet?"接收已静音":"正在接收") : pairing?"收到连接请求": reconnect?"等待手机重连":idle?"等待手机连接":"正在建立连接";
+            status.Text=live?(server.Mode==Receiver.Duplex?"正在双向传音":server.HasSpeaker?
+                (server.SpeakerMuted?"已暂停共享":"正在向手机播放"):(quiet?"麦克风已静音":"正在接收麦克风")) :
+                pairing?"收到连接请求": reconnect?"等待手机重连":idle?"等待手机连接":"正在建立连接";
             string tooltip="MicLink · "+status.Text;
             if(tray.Text!=tooltip) tray.Text=tooltip;
             peer.Text=server.Error!=""?server.Error: idle?"打开手机上的 MicLink，选择这台电脑。":name;
-            devices.Enabled=refresh.Enabled=idle;
-            trayMute.Enabled=mute.Enabled=live;
-            mute.BackColor=live?Blue:Color.FromArgb(230,237,252);
-            trayMute.Text=mute.Text=quiet?"取消静音":"静音";
+            devices.Enabled=sources.Enabled=refresh.Enabled=idle && !reconnect;
+            trayMute.Enabled=mute.Enabled=live && server.HasMic;
+            traySpeaker.Enabled=quietSpeaker.Enabled=live && server.HasSpeaker;
+            mute.BackColor=mute.Enabled?Blue:Color.FromArgb(230,237,252);
+            quietSpeaker.BackColor=quietSpeaker.Enabled?Blue:Color.FromArgb(230,237,252);
+            trayMute.Text=mute.Text=quiet?"开启麦克风":"麦克风静音";
+            traySpeaker.Text=quietSpeaker.Text=server.SpeakerMuted?"恢复共享声音":"暂停共享声音";
             trayStop.Enabled=stop.Enabled=(!idle && !pairing) || reconnect;
             trayStop.Text=stop.Text=reconnect?"取消重连":"断开连接";
             timer.Interval=Visible?50:200;
             if(!Visible) return;
             level=live && !quiet?Math.Max(level*.82,Math.Max(0,1+20*Math.Log10(Math.Max(1,server.Level)/32768.0)/54)):0;
             meter.Invalidate();
-            details.Text=live?"48 kHz    /    16 bit    /    单声道        "+TimeSpan.FromSeconds(server.Frames/100).ToString(@"hh\:mm\:ss")+"     ·     丢弃 "+server.Drops+" 帧":
-                "48 kHz    /    16 bit    /    单声道     ·     TLS 加密传输";
+            speakerLevel=live && !server.SpeakerMuted?Math.Max(speakerLevel*.82,Math.Max(0,1+20*Math.Log10(Math.Max(1,server.SpeakerLevel)/32768.0)/54)):0;
+            speakerMeter.Invalidate();
+            details.Text="48 kHz    /    16 bit    ·    TLS 加密   "+(live?
+                "   "+(DateTime.UtcNow-server.Started).ToString(@"hh\:mm\:ss")+"   ·   "+(server.HasSpeaker?"立体声播放":"麦克风单声道"):"");
             if(ticks++%20==0)
             {
                 string[] seen=server.Phones();
                 phones.Text=live?name:!server.Discoverable?"自动发现不可用，请在手机上输入电脑 IP。":
-                    seen.Length==0?"暂未发现手机，请检查两端是否接入同一局域网。":string.Join("\n",seen,0,Math.Min(2,seen.Length))+(seen.Length>2?"  等 "+seen.Length+" 台":"");
+                    seen.Length==0?"暂未发现手机，请检查两端是否接入同一局域网。":string.Join("    ",seen,0,Math.Min(2,seen.Length))+(seen.Length>2?"  等 "+seen.Length+" 台":"");
                 addresses.Text=Environment.MachineName+"   ·   "+string.Join("   /   ",Receiver.Addresses());
             }
         }

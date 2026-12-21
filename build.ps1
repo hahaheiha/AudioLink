@@ -11,7 +11,8 @@ function Invoke-Checked {
     & $Tool @Arguments
     if ($LASTEXITCODE -ne 0) { throw "$Tool failed ($LASTEXITCODE)" }
 }
-New-Item -ItemType Directory -Force build,dist\1.1 | Out-Null
+$dist="dist\1.2"
+New-Item -ItemType Directory -Force build,$dist | Out-Null
 Add-Type -AssemblyName System.Drawing
 $bitmap=[Drawing.Bitmap]::new(64,64)
 $graphics=[Drawing.Graphics]::FromImage($bitmap)
@@ -34,7 +35,7 @@ $bg.Dispose()
 $graphics.Dispose()
 $bitmap.Dispose()
 Invoke-Checked "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" @(
-    "/nologo","/codepage:65001","/target:winexe","/optimize+","/out:dist\1.1\MicLink.exe","/win32manifest:windows\MicLink.manifest",
+    "/nologo","/codepage:65001","/target:winexe","/optimize+","/out:$dist\MicLink.exe","/win32manifest:windows\MicLink.manifest",
     "/win32icon:build\miclink.ico","windows\*.cs")
 if ($WindowsOnly) { return }
 if (!$Jdk) { $Jdk="$env:ProgramFiles\Java\jdk-17" }
@@ -67,7 +68,7 @@ if (!(Test-Path $key)) {
         "-alias","miclink","-keyalg","RSA","-keysize","3072","-validity","10000","-dname","CN=MicLink Local Build")
 }
 Invoke-Checked "$Jdk\bin\java.exe" @("-jar","$BuildTools\lib\apksigner.jar","sign","--ks",$key,"--ks-pass",
-    "file:$secret","--v4-signing-enabled","false","--out","dist\1.1\MicLink.apk","$work\aligned.apk")
-Invoke-Checked "$Jdk\bin\java.exe" @("-jar","$BuildTools\lib\apksigner.jar","verify","--verbose","dist\1.1\MicLink.apk")
-Invoke-Checked "$BuildTools\zipalign.exe" @("-c","4","dist\1.1\MicLink.apk")
-Get-ChildItem dist\1.1 | Select-Object Name,Length
+    "file:$secret","--v4-signing-enabled","false","--out","$dist\MicLink.apk","$work\aligned.apk")
+Invoke-Checked "$Jdk\bin\java.exe" @("-jar","$BuildTools\lib\apksigner.jar","verify","--verbose","$dist\MicLink.apk")
+Invoke-Checked "$BuildTools\zipalign.exe" @("-c","4","$dist\MicLink.apk")
+Get-ChildItem $dist | Select-Object Name,Length
