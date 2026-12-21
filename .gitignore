@@ -1,0 +1,15 @@
+.tools/
+build/
+*.user
+*.keystore
+*.jks
+*.idsig
+.vs/
+bin/
+obj/
+local.properties
+*.p12
+*.pass
+*.apk
+*.exe
+/MicLink-*.zip

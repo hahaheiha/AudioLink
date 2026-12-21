@@ -1,0 +1,13 @@
+param([string]$Jdk = $env:JAVA_HOME)
+$ErrorActionPreference="Stop"
+Set-Location "$PSScriptRoot\.."
+if (!$Jdk) { $Jdk="$env:ProgramFiles\Java\jdk-17" }
+New-Item -ItemType Directory -Force build\test | Out-Null
+& "$Jdk\bin\javac.exe" --release 8 -encoding UTF-8 -d build/test android/src/io/miclink/Link.java tests/ClientTest.java
+if ($LASTEXITCODE) { throw "javac failed" }
+foreach ($test in "Loopback","Interop") {
+    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /define:TEST /codepage:65001 "/out:build\$test.exe" windows\Audio.cs windows\Receiver.cs "tests\$test.cs"
+    if ($LASTEXITCODE) { throw "csc failed" }
+    & ".\build\$test.exe" "$Jdk\bin\java.exe"
+    if ($LASTEXITCODE) { throw "$test failed" }
+}

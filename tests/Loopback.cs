@@ -1,0 +1,89 @@
+using System;
+using System.Net;
+using System.Net.Sockets;
+using System.Net.Security;
+using System.Security.Authentication;
+using System.Security.Cryptography;
+using System.Threading;
+
+namespace MicLink
+{
+    static class Loopback
+    {
+        static void Expect(bool ok,string why) { if(!ok) throw new Exception(why); }
+        static void Main(string[] args)
+        {
+            try { Run(args); }
+            catch(Exception ex) { Console.Error.WriteLine(ex); Environment.ExitCode=1; }
+        }
+        static void Run(string[] args)
+        {
+            var devices=WaveSink.Devices();
+            foreach(var d in devices) Console.WriteLine(d.Id+" "+d.Name);
+            var outDev=devices.Find(d=>d.Steam);
+            if(outDev==null) outDev=devices.Find(d=>d.Cable);
+            Expect(outDev!=null,"Test uses a virtual device only");
+            using(var pc=new Receiver())
+            using(var udp=new UdpClient(0))
+            {
+                pc.Output=outDev;
+                udp.Client.ReceiveTimeout=2000;
+                var query=System.Text.Encoding.UTF8.GetBytes("ML1 FIND TestPhone");
+                udp.Send(query,query.Length,new IPEndPoint(IPAddress.Loopback,Receiver.Port));
+                IPEndPoint end=null;
+                Expect(System.Text.Encoding.UTF8.GetString(udp.Receive(ref end)).StartsWith("ML1 PC ") && pc.Phones().Length==1,"LAN discovery");
+                Console.WriteLine("Discovery OK");
+                var token=new byte[32];using(var rng=RandomNumberGenerator.Create()) rng.GetBytes(token);
+                for(int pass=0;pass<4;pass++)
+                {
+                    if(pass==3) using(var rng=RandomNumberGenerator.Create()) rng.GetBytes(token);
+                    using(var tcp=new TcpClient("127.0.0.1",Receiver.Port))
+                    using(var ssl=new SslStream(tcp.GetStream(),false,(s,c,h,e)=>true))
+                    {
+                        tcp.ReceiveTimeout=4000;
+                        tcp.NoDelay=true;
+                        ssl.AuthenticateAsClient("MicLink",null,SslProtocols.Tls12,false);
+                        ssl.WriteByte(1);ssl.Write(token,0,32);ssl.WriteByte(1);ssl.WriteByte(65);
+                        int reply=ssl.ReadByte();
+                        if(pass==2) {Expect(reply==3,"Revoked token");continue;}
+                        if(pass==0 || pass==3)
+                        {
+                            Expect(reply==1 && !pc.Streaming,"Permission required");
+                            var raw=ssl.RemoteCertificate.GetRawCertData();
+                            var data=new byte[raw.Length+32];raw.CopyTo(data,0);token.CopyTo(data,raw.Length);
+                            var hash=SHA256.Create().ComputeHash(data);
+                            string code=((hash[0]*65536+hash[1]*256+hash[2])%1000000).ToString("D6");
+                            Expect(code==pc.Code,"Authentication code");
+                            pc.Allow(code);ssl.WriteByte(1);reply=ssl.ReadByte();
+                        }
+                        Expect(reply==2,"Cannot start "+pc.Error);
+                        var frame=new byte[961];
+                        frame[0]=1;
+                        for(int k=0;k<480;k++)
+                        {
+                            int sample=(int)(1500*Math.Sin(2*Math.PI*1000*k/48000));
+                            frame[2*k+1]=(byte)sample;frame[2*k+2]=(byte)(sample>>8);
+                        }
+                        for(int j=1;j<=100;j++)
+                        {
+                            ssl.Write(frame,0,frame.Length);
+                            if(j%25==0) Expect(ssl.ReadByte()==2,"Missing heartbeat");
+                            Thread.Sleep(10);
+                        }
+                        Expect(pc.Level==1500 && pc.Frames==100,"PCM integrity");
+                        Console.WriteLine("Stream pass "+pass+" OK, drops "+pc.Drops);
+                        if(pass==1)
+                        {
+                            pc.Disconnect();ssl.Write(frame,0,frame.Length);
+                            Expect(ssl.ReadByte()==3,"Disconnect");
+                        }
+                        if(pass==3) ssl.WriteByte(0);
+                    }
+                    Expect(SpinWait.SpinUntil(()=>pc.Peer=="",2500),"Peer cleanup");
+                    if(pass==3) Expect(!pc.CanResume,"Phone stopped intentionally");
+                }
+                Console.WriteLine("Pairing, audio, reconnect and revocation OK");
+            }
+        }
+    }
+}

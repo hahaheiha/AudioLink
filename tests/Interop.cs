@@ -1,0 +1,37 @@
+using System;
+using System.Diagnostics;
+using System.Threading;
+
+namespace MicLink
+{
+    static class Interop
+    {
+        static int Main(string[] args)
+        {
+            using(var pc=new Receiver())
+            {
+                pc.Output=WaveSink.Devices().Find(d=>d.Steam || d.Cable);
+                if(pc.Output==null) {Console.Error.WriteLine("Virtual output required");return 2;}
+                var options=new ProcessStartInfo(args[0],"-cp build/test io.miclink.ClientTest "+Receiver.Port)
+                {UseShellExecute=false,RedirectStandardOutput=true};
+                using(var test=Process.Start(options))
+                {
+                    string code=test.StandardOutput.ReadLine();
+                    if(String.IsNullOrEmpty(code) || code!=pc.Code || !pc.Peer.StartsWith("JvmPhone  ·  127.0.0.1"))
+                        throw new Exception("Pairing failed");
+                    Thread.Sleep(500);
+                    if(pc.Streaming || pc.Allow("wrong") || !pc.Allow(code)) throw new Exception("Approval guard failed");
+                    if(!SpinWait.SpinUntil(()=>pc.Frames>=75,7000)) throw new Exception("no frames "+pc.Error);
+                    if(pc.Level!=1370) throw new Exception("Invalid level");
+                    pc.Muted=true;
+                    if(!SpinWait.SpinUntil(()=>!pc.Streaming,4000)) throw new Exception("no simulated interruption");
+                    if(!SpinWait.SpinUntil(()=>pc.Streaming && pc.Frames>=55,7000)) throw new Exception("reconnect failed");
+                    pc.Disconnect();
+                    if(!test.WaitForExit(8000) || test.ExitCode!=0) throw new Exception("disconnect failed");
+                    Console.WriteLine("Android Java transport + Windows TLS, matching codes, PCM, heartbeat, reconnect, stop OK");
+                }
+            }
+            return 0;
+        }
+    }
+}
