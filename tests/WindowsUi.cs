@@ -13,13 +13,13 @@ namespace MicLink
 {
     static class WindowsUi
     {
-        static void Await(Func<bool> ready,string reason)
+        static void Await(Func<bool> ready,string reason,int timeout=5000)
         {
             var clock=Stopwatch.StartNew();
             while(!ready())
             {
                 Application.DoEvents();
-                if(clock.ElapsedMilliseconds>5000) throw new Exception(reason);
+                if(clock.ElapsedMilliseconds>timeout) throw new Exception(reason);
                 Thread.Sleep(10);
             }
         }
@@ -149,6 +149,10 @@ namespace MicLink
                     Await(()=>form.NoticeCount==1,"Missing disconnect while hidden");
                     form.RestoreWindow();
                     Await(()=>form.Controls.OfType<Label>().Any(l=>l.Text.EndsWith("已断开")),"Missing disconnect status");
+                    Await(()=>form.Controls.OfType<Label>().Any(l=>l.Text.StartsWith("本次时长 ") && l.Text.Contains("断开时间 ")),"Missing timing");
+                    Snap(form,"disconnected");
+                    Await(()=>!form.Controls.OfType<Label>().Any(l=>l.Text.StartsWith("本次时长 ") || l.Text.EndsWith("已断开")),
+                        "Disconnect notice did not expire",10000);
                     form.ExitProgram();
                     if(!form.IsDisposed) throw new Exception("Exit failed");
                 }

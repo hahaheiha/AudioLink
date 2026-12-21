@@ -15,6 +15,32 @@ using System.Threading.Tasks;
 
 namespace MicLink
 {
+    sealed class DisconnectNotice
+    {
+        public readonly string Peer;
+        public readonly TimeSpan Duration;
+        public readonly DateTime EndedAt;
+
+        public DisconnectNotice(string peer,TimeSpan duration,DateTime endedAt)
+        {
+            Peer=peer;
+            Duration=duration;
+            EndedAt=endedAt;
+        }
+
+        public static string FormatDuration(TimeSpan span)
+        {
+            return String.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "{0:00}:{1:00}:{2:00}",(long)span.TotalHours,span.Minutes,span.Seconds);
+        }
+
+        public string Summary
+        {
+            get {return "本次时长 "+FormatDuration(Duration)+"   ·   断开时间 "+
+                EndedAt.ToString("yyyy-MM-dd HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture);}
+        }
+    }
+
     sealed class Receiver : IDisposable
     {
         public const int Mic=1, Speaker=2, Duplex=3;
@@ -28,7 +54,8 @@ namespace MicLink
         public bool MuteLocal {get; private set;}
         public bool RestoreLocal {get; private set;}
         public volatile string LocalWarning="";
-        public DateTime Started;
+        readonly System.Diagnostics.Stopwatch sessionClock=new System.Diagnostics.Stopwatch();
+        public TimeSpan Elapsed {get {lock(gate) return sessionClock.Elapsed;}}
         Endpoint approvedSource,approvedOutput;
         int approvedMode;
 #if TEST
@@ -51,8 +78,8 @@ namespace MicLink
         string trusted, blocked, pending, current;
         DateTime expires;
         public volatile string Peer="", Code="", Error="", MicProfile="";
-        readonly ConcurrentQueue<string> disconnected=new ConcurrentQueue<string>();
-        public bool TryGetDisconnect(out string peer) {return disconnected.TryDequeue(out peer);}
+        readonly ConcurrentQueue<DisconnectNotice> disconnected=new ConcurrentQueue<DisconnectNotice>();
+        public bool TryGetDisconnect(out DisconnectNotice notice) {return disconnected.TryDequeue(out notice);}
         public volatile bool Streaming, Muted=false;
         public volatile int Level, Frames, Drops;
         public volatile Endpoint Output;
@@ -334,7 +361,6 @@ namespace MicLink
                         using(var sink=HasMic?new WaveSink(target.Id):null)
                         {
                             Frames=Drops=SpeakerFrames=0;
-                            Started=DateTime.UtcNow;
                             lock(gate)
                             {
                                 if(closing || trusted!=token) {ssl.WriteByte(3);return;}
@@ -348,6 +374,7 @@ namespace MicLink
                                         return;
                                     }
                                 }
+                                sessionClock.Restart();
                                 Streaming=true;
                             }
                             // Version 1.3 phones offer a profile byte after opening the mic.
@@ -382,14 +409,17 @@ namespace MicLink
             {
                 if(owner) lock(gate)
                 {
-                    EndLocalMute(RestoreLocal);
+                    DisconnectNotice notice=null;
                     if(Streaming)
                     {
-                        disconnected.Enqueue(Peer);
+                        sessionClock.Stop();
+                        notice=new DisconnectNotice(Peer,sessionClock.Elapsed,DateTime.Now);
                         expires=DateTime.UtcNow.AddMinutes(2);
                     }
                     else trusted=null;
+                    EndLocalMute(RestoreLocal);
                     Streaming=false;Level=SpeakerLevel=0;MicProfile="";Peer="";Code="";pending=current=null;
+                    if(notice!=null) disconnected.Enqueue(notice);
                 }
                 Interlocked.Decrement(ref clients);
             }

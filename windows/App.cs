@@ -6,8 +6,8 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("AudioLink")]
 [assembly: AssemblyProduct("AudioLink")]
-[assembly: AssemblyVersion("1.3.0.0")]
-[assembly: AssemblyFileVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.3.1.0")]
+[assembly: AssemblyFileVersion("1.3.1.0")]
 
 namespace MicLink
 {
@@ -31,8 +31,8 @@ namespace MicLink
         PairPrompt request;
         readonly ClosePreference closing;
         bool exiting,asking;
-        DateTime noticeUntil;
-        string lastDisconnect="";
+        readonly System.Diagnostics.Stopwatch noticeAge=new System.Diagnostics.Stopwatch();
+        DisconnectNotice lastDisconnect;
 #if TEST
         internal bool SilentPreview;
         internal int NoticeCount;
@@ -84,7 +84,7 @@ namespace MicLink
             server=r;
             closing=new ClosePreference(preferenceFile??System.IO.Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AudioLink","close-action.txt"));
-            Text="AudioLink 1.3.0  ·  无线音频";
+            Text="AudioLink 1.3.1  ·  无线音频";
             ClientSize=new Size(588,666);
             Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             SetupTray();
@@ -278,15 +278,16 @@ namespace MicLink
         }
         void UpdateView()
         {
-            string ended;
+            DisconnectNotice ended;
             while(server.TryGetDisconnect(out ended))
             {
-                lastDisconnect=ended+" 已断开";
-                noticeUntil=DateTime.UtcNow.AddSeconds(6);
+                lastDisconnect=ended;
+                noticeAge.Restart();
 #if TEST
                 NoticeCount++;
 #endif
-                if(!SilentPreview) tray.ShowBalloonTip(3500,"AudioLink · 连接已断开",ended,ToolTipIcon.Info);
+                if(!SilentPreview) tray.ShowBalloonTip(3500,"AudioLink · 连接已断开",
+                    ended.Summary+Environment.NewLine+ended.Peer,ToolTipIcon.Info);
             }
             bool live=server.Streaming;
             if(awake!=live)
@@ -300,6 +301,8 @@ namespace MicLink
             UpdateRequest(lastCode,name);
             bool pairing=lastCode!="";
             bool idle=name=="";
+            if(lastDisconnect!=null && (!idle || noticeAge.ElapsedMilliseconds>=8000))
+                lastDisconnect=null;
             bool quiet=server.Muted;
             bool reconnect=idle && server.CanResume;
             status.Text=live?(server.Mode==Receiver.Duplex?"正在双向传音":server.HasSpeaker?
@@ -309,7 +312,7 @@ namespace MicLink
             if(tray.Text!=tooltip) tray.Text=tooltip;
             string profile=live?server.MicProfile:"";
             peer.Text=server.Error!=""?server.Error:idle?
-                (DateTime.UtcNow<noticeUntil?lastDisconnect:"打开手机上的 AudioLink，选择这台电脑。"):
+                (lastDisconnect!=null?lastDisconnect.Peer+" 已断开":"打开手机上的 AudioLink，选择这台电脑。"):
                 (profile==""?name:profile+"   ·   "+name);
             devices.Enabled=sources.Enabled=refresh.Enabled=idle && !reconnect;
             bool local=LocalPlayback.Supported(server.Source);
@@ -336,8 +339,8 @@ namespace MicLink
             meter.Invalidate();
             speakerLevel=live && !server.SpeakerMuted?Math.Max(speakerLevel*.82,Math.Max(0,1+20*Math.Log10(Math.Max(1,server.SpeakerLevel)/32768.0)/54)):0;
             speakerMeter.Invalidate();
-            details.Text="48 kHz    /    16 bit    ·    TLS 加密   "+(live?
-                "   "+(DateTime.UtcNow-server.Started).ToString(@"hh\:mm\:ss")+"   ·   "+(server.HasSpeaker?"立体声播放":"麦克风单声道"):"");
+            details.Text=lastDisconnect!=null?lastDisconnect.Summary:"48 kHz    /    16 bit    ·    TLS 加密   "+(live?
+                "   "+DisconnectNotice.FormatDuration(server.Elapsed)+"   ·   "+(server.HasSpeaker?"立体声播放":"麦克风单声道"):"");
             if(ticks++%20==0)
             {
                 string[] seen=server.Phones();

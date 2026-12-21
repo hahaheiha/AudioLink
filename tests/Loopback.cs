@@ -18,6 +18,9 @@ namespace MicLink
         }
         static void Run(string[] args)
         {
+            var example=new DisconnectNotice("Phone",new TimeSpan(1,2,3,4),new DateTime(2026,12,21,9,8,7));
+            Expect(example.Summary=="本次时长 26:03:04   ·   断开时间 2026-12-21 09:08:07","Long session display");
+            Expect(DisconnectNotice.FormatDuration(TimeSpan.Zero)=="00:00:00","Short session display");
             var devices=WaveSink.Devices();
             foreach(var d in devices) Console.WriteLine(d.Id+" "+d.Name);
             var outDev=devices.Find(d=>d.Steam);
@@ -37,6 +40,9 @@ namespace MicLink
                 for(int pass=0;pass<4;pass++)
                 {
                     if(pass==3) using(var rng=RandomNumberGenerator.Create()) rng.GetBytes(token);
+                    var attempt=System.Diagnostics.Stopwatch.StartNew();
+                    DateTime beforeEnd=DateTime.MinValue;
+                    TimeSpan beforeDuration=TimeSpan.Zero;
                     using(var tcp=new TcpClient("127.0.0.1",Receiver.Port))
                     using(var ssl=new SslStream(tcp.GetStream(),false,(s,c,h,e)=>true))
                     {
@@ -72,6 +78,8 @@ namespace MicLink
                         }
                         Expect(pc.Level==1500 && pc.Frames==100,"PCM integrity");
                         Console.WriteLine("Stream pass "+pass+" OK, drops "+pc.Drops);
+                        beforeEnd=DateTime.Now;
+                        beforeDuration=pc.Elapsed;
                         if(pass==1)
                         {
                             pc.Disconnect();ssl.Write(frame,0,frame.Length);
@@ -80,9 +88,12 @@ namespace MicLink
                         if(pass==3) ssl.WriteByte(0);
                     }
                     Expect(SpinWait.SpinUntil(()=>pc.Peer=="",2500),"Peer cleanup");
-                    string peer;
-                    Expect(pc.TryGetDisconnect(out peer) && peer.StartsWith("A  ·  "),"Disconnect notice");
-                    Expect(!pc.TryGetDisconnect(out peer),"Duplicate notice");
+                    DisconnectNotice notice=null;
+                    Expect(SpinWait.SpinUntil(()=>pc.TryGetDisconnect(out notice),1000) && notice.Peer.StartsWith("A  ·  "),"Disconnect notice");
+                    Expect(notice.EndedAt.Kind==DateTimeKind.Local && notice.EndedAt>=beforeEnd && notice.EndedAt<=DateTime.Now,"Local end time");
+                    Expect(beforeDuration.TotalMilliseconds>=900 && notice.Duration>=beforeDuration && notice.Duration<=attempt.Elapsed,"Per-session duration");
+                    Console.WriteLine(notice.Summary);
+                    Expect(!pc.TryGetDisconnect(out notice),"Duplicate notice");
                     if(pass==0)
                     {
                         using(var client=new TcpClient("127.0.0.1",Receiver.Port))
