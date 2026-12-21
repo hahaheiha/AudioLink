@@ -24,6 +24,20 @@ namespace MicLink
             StartPosition=FormStartPosition.CenterScreen;
             BackColor=Color.FromArgb(246,248,253);
         }
+        // Capture static captions once. Leave device names and live status alone.
+        readonly Dictionary<Control,string> captions=new Dictionary<Control,string>();
+        protected void CaptureCaptions()
+        {
+            foreach(Control control in Controls)
+                if(!(control is ComboBox) && control.Text.Length>0) captions[control]=control.Text;
+            captions[this]=Text;
+            ApplyLanguage();
+        }
+        internal void ApplyLanguage()
+        {
+            foreach(var entry in captions) entry.Key.Text=Lang.T(entry.Value);
+        }
+
         protected static Font Face(float px,bool bold)
         {
             return new Font("Microsoft YaHei UI",px,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);

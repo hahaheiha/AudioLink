@@ -70,7 +70,7 @@ public final class MainActivity extends Activity {
             value=MicService.live && !(playback?MicService.silenced:MicService.muted)?Math.max(value*.78f,(float)(1+db/54)):0;
             int tint=playback?0xff85baff:GREEN;
             paint.setTextSize(dp(12));paint.setColor(tint);
-            canvas.drawText(playback?"电脑声音":"麦克风",0,getHeight()/2f+dp(4),paint);
+            canvas.drawText(playback?Lang.t("电脑声音"):Lang.t("麦克风"),0,getHeight()/2f+dp(4),paint);
             float width=(getWidth()-dp(62))/30f;
             for (int i=0;i<30;i++) {
                 paint.setColor(i<value*30?tint:0xff32465e);
@@ -81,6 +81,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        MicService.loadLanguage(this);
         ScrollView scroll=new ScrollView(this);
         scroll.setBackgroundColor(BG);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
@@ -91,27 +92,37 @@ public final class MainActivity extends Activity {
         });
         LinearLayout page=box(null);page.setPadding(dp(22),dp(16),dp(22),dp(30));
         scroll.addView(page,-1,-2);
-        text(page,"AudioLink",29,INK,true);
-        text(page,"无线麦克风   /   手机扬声器",14,GRAY,false).setPadding(0,0,0,dp(16));
+        LinearLayout header=box(page);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView brand=text(header,"AudioLink",28,INK,true);
+        brand.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        brand.setSingleLine();
+        brand.setAutoSizeTextTypeUniformWithConfiguration(16,28,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        Button language=button(header,Lang.t("语言")+" ▾",false,v->chooseLanguage());
+        language.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
+        language.setContentDescription("语言 / Language");
+        text(page,Lang.t("无线麦克风   /   手机扬声器"),14,GRAY,false).setPadding(0,0,0,dp(16));
         LinearLayout hero=box(page);hero.setBackground(shape(INK,20));
         hero.setPadding(dp(19),dp(16),dp(19),dp(16));
-        status=text(hero,"等待连接",23,Color.WHITE,true);
+        status=text(hero,Lang.t("等待连接"),23,Color.WHITE,true);
         detail=text(hero,"",14,0xffc0cfe6,false);
         meter=new Meter(false);hero.addView(meter,-1,dp(34));
         playMeter=new Meter(true);hero.addView(playMeter,-1,dp(34));
         format=text(hero,"",13,0xffc0cfe6,false);
         processing=text(page,"",14,GRAY,false);
-        mute=button(page,"静音",true,v->command(MicService.MUTE));
-        silence=button(page,"播放静音",true,v->command(MicService.SILENCE));
-        stop=button(page,"停止连接",false,v->command(MicService.STOP));
+        mute=button(page,Lang.t("静音"),true,v->command(MicService.MUTE));
+        silence=button(page,Lang.t("播放静音"),true,v->command(MicService.SILENCE));
+        stop=button(page,Lang.t("停止连接"),false,v->command(MicService.STOP));
         idle=box(page);idle.setPadding(0,dp(16),0,0);
-        text(idle,"手机用途",17,INK,true);
+        text(idle,Lang.t("手机用途"),17,INK,true);
         LinearLayout row=box(idle);row.setOrientation(LinearLayout.HORIZONTAL);
-        String[] titles={"麦克风","扬声器","双向"};
+        String[] titles={Lang.t("麦克风"),Lang.t("扬声器"),Lang.t("双向")};
         for (int i=0;i<3;i++) {
             final int selected=i+1;
             Button b=modes[i]=button(row,titles[i],false,v->choose(selected));
-            b.setPadding(0,0,0,0);
+            b.setPadding(dp(1),0,dp(1),0);
+            b.setAutoSizeTextTypeUniformWithConfiguration(11,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
             LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(46),1);
             if (i>0) params.leftMargin=dp(6);
             b.setLayoutParams(params);
@@ -119,7 +130,7 @@ public final class MainActivity extends Activity {
         modeHint=text(idle,"",14,GRAY,false);
         modeHint.setPadding(0,dp(10),0,dp(12));
         voice=new Switch(this);
-        voice.setText("通话语音");
+        voice.setText(Lang.t("通话语音"));
         voice.setTextSize(17);voice.setTextColor(INK);
         voice.setTypeface(Typeface.DEFAULT_BOLD);
         voice.setChecked(getPreferences(MODE_PRIVATE).getBoolean("voice",true));
@@ -132,41 +143,59 @@ public final class MainActivity extends Activity {
         });
         voiceHint.setText(modeDescription(voice.isChecked()));
         choose(getPreferences(MODE_PRIVATE).getInt("mode",Link.MIC));
-        text(idle,"局域网电脑",18,INK,true);
-        hint=text(idle,"正在搜索，请打开电脑端 AudioLink。",14,GRAY,false);
+        text(idle,Lang.t("局域网电脑"),18,INK,true);
+        hint=text(idle,Lang.t("正在搜索，请打开电脑端 AudioLink。"),14,GRAY,false);
         list=box(idle);
-        button(idle,"重新搜索",false,v->{
+        button(idle,Lang.t("重新搜索"),false,v->{
             if (scan!=null && scan.isAlive()) scan.refresh(); else beginSearch();
-            Toast.makeText(this,"正在搜索局域网",Toast.LENGTH_SHORT).show();
+            Toast.makeText(this,Lang.t("正在搜索局域网"),Toast.LENGTH_SHORT).show();
         });
-        text(idle,"手动连接",17,INK,true).setPadding(0,dp(22),0,dp(5));
+        text(idle,Lang.t("手动连接"),17,INK,true).setPadding(0,dp(22),0,dp(5));
         manual=new EditText(this);
         manual.setSingleLine();manual.setTextSize(16);
-        manual.setHint("输入电脑 IPv4 地址");
+        manual.setHint(Lang.t("输入电脑 IPv4 地址"));
         manual.setText(getPreferences(MODE_PRIVATE).getString("last",""));
         manual.setInputType(InputType.TYPE_CLASS_PHONE);
         manual.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789."));
         idle.addView(manual,-1,dp(50));
-        button(idle,"连接此地址",true,v->connect(manual.getText().toString().trim()));
-        text(page,"锁屏传音",17,INK,true).setPadding(0,dp(24),0,dp(4));
-        text(page,"请允许后台运行，并将 AudioLink 的电池用量设为「无限制」。接通后即可锁屏，通知栏可静音或停止。",14,GRAY,false);
-        battery=button(page,"打开电池设置",false,v->{
+        button(idle,Lang.t("连接此地址"),true,v->connect(manual.getText().toString().trim()));
+        text(page,Lang.t("锁屏传音"),17,INK,true).setPadding(0,dp(24),0,dp(4));
+        text(page,Lang.t("请允许后台运行，并将 AudioLink 的电池用量设为「无限制」。接通后即可锁屏，通知栏可静音或停止。"),14,GRAY,false);
+        battery=button(page,Lang.t("打开电池设置"),false,v->{
             try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
             catch (ActivityNotFoundException ex) { appSettings(); }
         });
         setContentView(scroll);
-        if (saved!=null) target=saved.getString("target","");
+        if (saved!=null) {
+            target=saved.getString("target","");
+            manual.setText(saved.getString("manual",manual.getText().toString()));
+        }
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);state.putString("target",target);
+        state.putString("manual",manual.getText().toString());
+    }
+    private void chooseLanguage() {
+        SharedPreferences prefs=getSharedPreferences("interface",MODE_PRIVATE);
+        String[] codes={Lang.AUTO,Lang.ZH,Lang.EN};
+        int current=Arrays.asList(codes).indexOf(prefs.getString("language",Lang.AUTO));
+        new AlertDialog.Builder(this).setTitle("语言 / Language")
+            .setSingleChoiceItems(new String[]{Lang.t("跟随系统"),"简体中文","English"},current,(dialog,index)->{
+                dialog.dismiss();
+                if (index==current) return;
+                prefs.edit().putString("language",codes[index]).apply();
+                MicService.loadLanguage(this);
+                if (MicService.running) command(MicService.LANGUAGE);
+                recreate();
+            }).show();
     }
     private void appSettings() {
         startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 android.net.Uri.parse("package:"+getPackageName())));
     }
     private String modeDescription(boolean enabled) {
-        return enabled?"当前模式 · 通话语音\n按手机能力启用降噪、回声消除和自动增益。":"当前模式 · 普通麦克风\n沿用手机默认的录音处理。";
+        return enabled?Lang.t("当前模式 · 通话语音\n按手机能力启用降噪、回声消除和自动增益。"):Lang.t("当前模式 · 普通麦克风\n沿用手机默认的录音处理。");
     }
     private void choose(int selected) {
         mode=selected;
@@ -179,15 +208,15 @@ public final class MainActivity extends Activity {
         }
         voice.setVisibility(mode==Link.SPEAKER?View.GONE:View.VISIBLE);
         voiceHint.setVisibility(voice.getVisibility());
-        modeHint.setText(mode==Link.MIC?"手机收音，发送给电脑上的语音应用。":
-            mode==Link.SPEAKER?"在手机上听电脑声音，无需麦克风权限。音量用手机媒体音量键调节。":
-            "同时发送麦克风和播放电脑声音。请给手机接上耳机，避免回声。");
+        modeHint.setText(mode==Link.MIC?Lang.t("手机收音，发送给电脑上的语音应用。"):
+            mode==Link.SPEAKER?Lang.t("在手机上听电脑声音，无需麦克风权限。音量用手机媒体音量键调节。"):
+            Lang.t("同时发送麦克风和播放电脑声音。请给手机接上耳机，避免回声。"));
         meters(mode);
     }
     private void meters(int selected) {
         meter.setVisibility((selected&Link.MIC)!=0?View.VISIBLE:View.GONE);
         playMeter.setVisibility((selected&Link.SPEAKER)!=0?View.VISIBLE:View.GONE);
-        format.setText("48 kHz    /    16 bit    ·    "+(selected==Link.MIC?"单声道":selected==Link.SPEAKER?"立体声":"单声道录音 + 立体声播放"));
+        format.setText("48 kHz    /    16 bit    ·    "+(selected==Link.MIC?Lang.t("单声道"):selected==Link.SPEAKER?Lang.t("立体声"):Lang.t("单声道录音 + 立体声播放")));
     }
     private void command(String action) {
         startService(new Intent(this,MicService.class).setAction(action));
@@ -196,7 +225,7 @@ public final class MainActivity extends Activity {
         if (MicService.running) return;
         if (!android.util.Patterns.IP_ADDRESS.matcher(ip).matches() || ip.contains(":") ||
                 ip.startsWith("0.") || ip.startsWith("127.") || Integer.parseInt(ip.split("\\.")[0])>=224) {
-            Toast.makeText(this,"请输入有效的电脑 IPv4 地址",Toast.LENGTH_SHORT).show();return;
+            Toast.makeText(this,Lang.t("请输入有效的电脑 IPv4 地址"),Toast.LENGTH_SHORT).show();return;
         }
         target=ip;
         ArrayList<String> ask=new ArrayList<>();
@@ -211,8 +240,8 @@ public final class MainActivity extends Activity {
         super.onRequestPermissionsResult(req,names,result);
         if (req!=7) return;
         if (mode==Link.SPEAKER || checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) launch();
-        else new AlertDialog.Builder(this).setMessage("需要麦克风权限才能传音。")
-                .setPositiveButton("去设置",(dialog,id)->appSettings()).setNegativeButton("取消",null).show();
+        else new AlertDialog.Builder(this).setMessage(Lang.t("需要麦克风权限才能传音。"))
+                .setPositiveButton(Lang.t("去设置"),(dialog,id)->appSettings()).setNegativeButton(Lang.t("取消"),null).show();
     }
     private void launch() {
         if (target.isEmpty()) return;
@@ -232,7 +261,7 @@ public final class MainActivity extends Activity {
     }
     private void renderList() {
         list.removeAllViews();
-        hint.setText(seen.isEmpty()?"正在搜索，请打开电脑端 AudioLink。":"点选电脑，在电脑弹窗确认后自动传音。");
+        hint.setText(seen.isEmpty()?Lang.t("正在搜索，请打开电脑端 AudioLink。"):Lang.t("点选电脑，在电脑弹窗确认后自动传音。"));
         for (String ip:seen.keySet()) {
             Button b=button(list,names.get(ip)+"   ·   "+ip,true,v->connect(ip));
             b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
@@ -242,19 +271,19 @@ public final class MainActivity extends Activity {
         public void run() {
             boolean active=MicService.running,live=MicService.live;
             String shown=MicService.code;
-            status.setText(shown.isEmpty()?MicService.title:"配对码   "+shown);
-            detail.setText(!active?"手机与电脑请连接同一局域网":!shown.isEmpty()?
-                    "请核对配对码，在电脑上点「允许连接」。":MicService.host+"   ·   TLS 加密连接");
+            status.setText(shown.isEmpty()?MicService.displayTitle():Lang.t("配对码   ")+shown);
+            detail.setText(!active?Lang.t("手机与电脑请连接同一局域网"):!shown.isEmpty()?
+                    Lang.t("请核对配对码，在电脑上点「允许连接」。"):MicService.host+Lang.t("   ·   TLS 加密连接"));
             meters(active?MicService.mode:mode);
             meter.invalidate();playMeter.invalidate();
             idle.setVisibility(active?View.GONE:View.VISIBLE);
             processing.setVisibility(live?View.VISIBLE:View.GONE);
-            processing.setText((MicService.microphone()?"当前模式 · ":"")+MicService.processing);
+            processing.setText((MicService.microphone()?Lang.t("当前模式 · "):"")+MicService.description());
             stop.setVisibility(active?View.VISIBLE:View.GONE);
             mute.setVisibility(live && MicService.microphone()?View.VISIBLE:View.GONE);
-            mute.setText(MicService.muted?"开启麦克风":"麦克风静音");
+            mute.setText(MicService.muted?Lang.t("开启麦克风"):Lang.t("麦克风静音"));
             silence.setVisibility(live && MicService.speaker()?View.VISIBLE:View.GONE);
-            silence.setText(MicService.silenced?"恢复播放":"播放静音");
+            silence.setText(MicService.silenced?Lang.t("恢复播放"):Lang.t("播放静音"));
             if (seen.keySet().removeIf(ip->SystemClock.elapsedRealtime()-seen.get(ip)>10000)) {
                 names.keySet().retainAll(seen.keySet());renderList();
             }
@@ -264,7 +293,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();visible=true;
         PowerManager pm=getSystemService(PowerManager.class);
-        battery.setText(pm.isIgnoringBatteryOptimizations(getPackageName())?"已忽略电池优化  ·  查看设置":"打开电池优化设置");
+        battery.setText(pm.isIgnoringBatteryOptimizations(getPackageName())?Lang.t("已忽略电池优化  ·  查看设置"):Lang.t("打开电池优化设置"));
         try {
             WifiManager manager=getApplicationContext().getSystemService(WifiManager.class);
             if (manager!=null) {

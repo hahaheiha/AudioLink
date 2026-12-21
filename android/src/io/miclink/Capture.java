@@ -60,14 +60,13 @@ final class Capture implements AutoCloseable {
         return voice?"通话语音":requested?"普通麦克风（通话音源不可用）":"普通麦克风";
     }
 
-    String describe(boolean requested) {
-        if (!voice) return profile(requested);
+    String[] enabledEffects() {
         ArrayList<String> enabled=new ArrayList<>();
         for (int i=0;i<effects.size();i++) {
             try { if (effects.get(i).getEnabled()) enabled.add(names.get(i)); }
             catch (RuntimeException ignored) {}
         }
-        return "通话语音  ·  "+(enabled.isEmpty()?"未检测到已启用的系统音效":"已开启"+String.join("、",enabled));
+        return enabled.toArray(new String[0]);
     }
 
     @Override public void close() {

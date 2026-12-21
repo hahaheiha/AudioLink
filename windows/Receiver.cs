@@ -36,7 +36,7 @@ namespace MicLink
 
         public string Summary
         {
-            get {return "本次时长 "+FormatDuration(Duration)+"   ·   断开时间 "+
+            get {return Lang.T("本次时长 ")+FormatDuration(Duration)+Lang.T("   ·   断开时间 ")+
                 EndedAt.ToString("yyyy-MM-dd HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture);}
         }
     }

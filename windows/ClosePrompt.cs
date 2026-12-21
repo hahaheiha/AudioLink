@@ -68,6 +68,7 @@ namespace MicLink
             Controls.Add(remember);
             AcceptButton=Command("确定",298,DialogResult.OK,3);
             CancelButton=Command("取消",184,DialogResult.Cancel,4);
+            CaptureCaptions();
         }
 
         void Hint(string text,int y)

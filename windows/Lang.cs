@@ -1,0 +1,149 @@
+using System;
+using System.Globalization;
+using System.IO;
+
+namespace MicLink
+{
+    static class Lang
+    {
+        public const int SystemDefault=0, Chinese=1, English=2;
+        public static int Choice {get; private set;}
+        public static bool IsEnglish {get; private set;}
+        static string path;
+
+        public static void Load(string file)
+        {
+            path=file;
+            int choice=SystemDefault;
+            try
+            {
+                string value=File.ReadAllText(file).Trim();
+                if(value=="en") choice=English;
+                if(value=="zh") choice=Chinese;
+            }
+            catch(IOException) {}
+            catch(UnauthorizedAccessException) {}
+            Select(choice);
+        }
+
+        static void Select(int choice)
+        {
+            Choice=choice;
+            IsEnglish=choice==English || (choice==SystemDefault &&
+                CultureInfo.CurrentUICulture.TwoLetterISOLanguageName!="zh");
+        }
+
+        public static bool Save(int choice)
+        {
+            Select(choice);
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllText(path,choice==English?"en":choice==Chinese?"zh":"auto");
+                return true;
+            }
+            catch(IOException) {return false;}
+            catch(UnauthorizedAccessException) {return false;}
+        }
+
+        public static string T(string text)
+        {
+            if(!IsEnglish) return text;
+            switch(text)
+            {
+                case "静音": return "Mute";
+                case "暂停共享声音": return "Pause sharing";
+                case "断开连接": return "Disconnect";
+                case "端口已被占用。请检查系统托盘，或先退出旧版 MicLink 或 AudioLink。": return "Port in use. Check the system tray and quit any other copy of AudioLink or MicLink.";
+                case "AudioLink 无法启动": return "AudioLink cannot start";
+                case "AudioLink 启动失败": return "AudioLink failed to start";
+                case "无线音频": return "Wireless audio";
+                case "无线麦克风  /  手机扬声器": return "Wireless mic  /  Speaker";
+                case "手机麦克风": return "Phone mic";
+                case "电脑声音": return "PC audio";
+                case "手机麦克风  →  电脑输出": return "Phone microphone  →  PC output";
+                case "刷新设备": return "Refresh";
+                case "手机仅作扬声器时无需设置此项。": return "Skip this setting when using your phone as a speaker only.";
+                case "通话软件的麦克风请选择 Steam Streaming Microphone。": return "Select Steam Streaming Microphone as the mic in your calling app.";
+                case "通话软件的麦克风请选择 CABLE Output。": return "Select CABLE Output as the mic in your calling app.";
+                case "当前为直接试听，建议戴耳机以免产生回声。": return "Live monitoring. Use headphones to avoid feedback.";
+                case "电脑播放设备  →  手机扬声器": return "PC playback device  →  Phone speaker";
+                case "局域网设备": return "Nearby devices";
+                case "搜索手机": return "Scan";
+                case "正在搜索…": return "Searching…";
+                case "麦克风静音": return "Mute mic";
+                case "断开": return "Disconnect";
+                case "打开 AudioLink": return "Open AudioLink";
+                case "关闭窗口时": return "When closing the window";
+                case "每次询问": return "Always ask";
+                case "退出应用": return "Exit app";
+                case "最小化到系统托盘": return "Minimize to tray";
+                case "退出 AudioLink": return "Exit AudioLink";
+                case "无法保存关闭偏好，请检查本地应用数据文件夹的写入权限。": return "Could not save your preference. Check write access to your local app data folder.";
+                case "仅作扬声器无需此项。使用麦克风时可安装 VB-CABLE。": return "Speaker mode needs no mic output. Install VB-CABLE for voice apps.";
+                case "AudioLink · 连接已断开": return "AudioLink · Disconnected";
+                case "正在双向传音": return "Streaming both ways";
+                case "已暂停共享": return "Sharing paused";
+                case "正在向手机播放": return "Streaming to phone";
+                case "麦克风已静音": return "Mic muted";
+                case "正在接收麦克风": return "Receiving phone mic";
+                case "收到连接请求": return "Connection request";
+                case "等待手机重连": return "Waiting for reconnection";
+                case "等待手机连接": return "Waiting for a phone";
+                case "正在建立连接": return "Connecting";
+                case " 已断开": return " disconnected";
+                case "打开手机上的 AudioLink，选择这台电脑。": return "Open AudioLink on your phone and select this PC.";
+                case "仅对选中的实体播放设备执行自动静音。": return "Automatic muting applies only to physical playback devices.";
+                case "电脑保留原有音量，声音同时发送到手机。": return "Both your phone and PC will play audio at their own volume.";
+                case "断开后电脑将保持静音，需手动恢复。": return "The PC will stay muted after disconnecting. Unmute it manually.";
+                case "仅手机播放。断开或退出时，恢复所选设备原来的音量与静音状态。": return "Phone only. PC volume and mute settings will be restored on disconnect.";
+                case "开启麦克风": return "Unmute mic";
+                case "恢复共享声音": return "Resume sharing";
+                case "取消重连": return "Cancel reconnect";
+                case "48 kHz    /    16 bit    ·    TLS 加密   ": return "48 kHz    /    16 bit    ·    TLS encrypted   ";
+                case "立体声播放": return "Stereo output";
+                case "麦克风单声道": return "Mono mic";
+                case "自动发现不可用，请在手机上输入电脑 IP。": return "Discovery unavailable. Enter the PC IP address on your phone.";
+                case "暂未发现手机，请检查两端是否接入同一局域网。": return "No phones found. Connect both devices to the same network.";
+                case "  等 ": return "  ·  ";
+                case " 台": return " devices";
+                case "关闭 AudioLink": return "Close AudioLink";
+                case "断开连接并结束传音。": return "Disconnect and stop streaming.";
+                case "保持连接，单击托盘图标可恢复窗口。": return "Stay connected. Click the tray icon to reopen.";
+                case "记住选择，以后不再提示": return "Remember my choice and don't ask again";
+                case "确定": return "OK";
+                case "取消": return "Cancel";
+                case "AudioLink  ·  连接请求": return "AudioLink  ·  Connection request";
+                case "接收手机麦克风？": return "Use the phone as a mic?";
+                case "允许双向传音？": return "Allow two-way audio?";
+                case "向手机共享电脑声音？": return "Share PC audio with the phone?";
+                case "共享此设备的所有声音  →  手机": return "Share all audio from this device  →  Phone";
+                case "拒绝": return "Decline";
+                case "允许连接": return "Allow connection";
+                case "断开后电脑将保持静音": return "PC will stay muted after disconnecting";
+                case "核对手机配对码后允许连接": return "Check the code on your phone before allowing";
+                case " 秒": return " s";
+                case "串流时静音电脑": return "Mute PC audio";
+                case "断开后恢复音量和静音状态": return "Restore volume and mute state";
+                case "本次时长 ": return "Duration ";
+                case "   ·   断开时间 ": return "   ·   Disconnected ";
+                case "请选择麦克风输出设备": return "Select an output for the phone microphone";
+                case "请选择要共享的电脑播放设备": return "Select the playback device to share";
+                case "请为两个方向选择不同设备，避免声音回传": return "Choose different devices to prevent feedback";
+                case "电脑静音失败，请检查所选设备的音量设置": return "Could not mute this device. Check its volume settings.";
+                case "未能恢复原设备的音量，请检查 Windows 声音设置": return "Could not restore volume. Check Windows sound settings.";
+                case "麦克风输出设备已断开": return "The microphone output device was disconnected";
+                case "通话语音": return "Voice call";
+                case "普通麦克风（通话音源不可用）": return "Standard mic (voice call unavailable)";
+                case "普通麦克风": return "Standard mic";
+                case "音频设备不可用，请刷新后重连": return "Audio device unavailable. Refresh devices and reconnect.";
+                case "音频设备不可用，请重新选择输出（": return "Audio device unavailable. Select an output again (";
+                case "设备未能静音": return "Could not mute the device";
+                case "请将播放设备设置为 48 kHz 立体声": return "Set the playback device to 48 kHz stereo";
+                case "跟随系统": return "System";
+                case "无法保存语言选择。": return "Could not save the language setting.";
+                default: return text;
+            }
+        }
+    }
+}

@@ -1,6 +1,12 @@
-# AudioLink 1.3.1
+# AudioLink
 
-安卓手机通过局域网给 Windows 电脑提供麦克风输入，也可以播放电脑声音。两个方向可以同时开启。操作详见 [使用说明](dist/1.3.1/使用说明.txt)。原 MicLink 已更名为 AudioLink。请在托盘退出旧版，再运行 `AudioLink.exe`。Windows 1.3.1 沿用 Android 1.3.0，已安装该版的手机无需更新。使用更早版本的手机可用同一签名的 `AudioLink.apk` 覆盖安装。
+[English](README.en.md) · [下载最新版](https://github.com/hahaheiha/AudioLink/releases/latest) · [使用说明](dist/1.4.0/使用说明.txt)
+
+把安卓手机当作 Windows 电脑的无线麦克风、扬声器，或同时使用两者。音频在局域网内传输，无需注册账号。
+
+**快速开始**　下载 [AudioLink.exe](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.exe) 在电脑运行，在手机上安装 [AudioLink.apk](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.apk)。从旧版升级时，请先右键托盘图标退出旧版，手机可直接覆盖安装同一签名的 APK。
+
+**切换语言**　在电脑和手机右上角选择「跟随系统」「简体中文」或「English」。两端分别保存设置。默认在中文系统使用简体中文，其他系统使用英文。
 
 ## 选择手机用途
 
@@ -75,16 +81,16 @@ Android 在麦克风和双向模式下默认开启「通话语音」，保留之
 在 PowerShell 中运行。需 Windows 自带的 .NET Framework C# 编译器和 JDK 17。Android 依赖为 SDK Platform 35 和 Build Tools 35.0.0，不依赖 Gradle、Android Studio 或第三方库。
 
 ```powershell
-# 本工作区已在 .tools 解压 Google 官方工具包
+# 若已将 SDK 放到 build.ps1 中约定的 .tools 目录，可直接运行
 .\build.ps1
 # 只构建 Windows
 .\build.ps1 -WindowsOnly
-# 其他机器可以指定 Android SDK 和 JDK 路径
+# 从 GitHub 克隆后，指定本地 Android SDK 和 JDK 路径，仓库不包含 SDK
 .\build.ps1 -AndroidJar "$env:ANDROID_HOME\platforms\android-35\android.jar" -BuildTools "$env:ANDROID_HOME\build-tools\35.0.0" -Jdk "$env:JAVA_HOME"
 # 使用回环端口 44961。完整测试需要 VB-CABLE 和另一个播放设备。
 # 仅在 VB-CABLE 没有承载其他音频时运行。合成测试音仅发送到虚拟设备，第二个设备只播放静音。
 .\tests\test.ps1
-# 编译后测试托盘、关闭偏好、断开提醒、配对弹窗和四档 DPI，预览图保存在 build
+# 编译后测试中英文切换、托盘、关闭偏好、断开提醒、配对弹窗和四档 DPI，预览图保存在 build
 .\tests\ui.ps1
 # 可选实机测试。需 VB-CABLE，会短暂静音指定音箱，在本机回环端口检测合成音。
 # 仅在该设备空闲时运行，并换成实际的播放设备名称

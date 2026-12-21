@@ -66,6 +66,9 @@ namespace MicLink
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             string path=System.IO.Path.GetFullPath("build/close-"+Guid.NewGuid()+".txt");
+            string languageFile=path+".lang";
+            Lang.Load(languageFile);
+            if(Lang.Choice!=Lang.SystemDefault || !Lang.Save(Lang.Chinese)) throw new Exception("Language defaults");
             using(var pc=new Receiver())
             using(var form=new App(pc,path) {SilentPreview=true,Opacity=0,ShowInTaskbar=false})
             {
@@ -83,6 +86,17 @@ namespace MicLink
                     if(!pc.MuteLocal || !checks[1].Enabled) throw new Exception("Restore settings");
                 }
                 Snap(form,"main");
+                form.ChangeLanguage(Lang.English);
+                Lang.Load(languageFile);
+                if(!Lang.IsEnglish || !form.Text.Contains("Wireless audio") ||
+                    !form.Controls.OfType<Button>().Any(b=>b.Text=="Refresh")) throw new Exception("English setting");
+                Snap(form,"main-en");
+                CloseWith(form,dialog=>{
+                    if(!dialog.Controls.OfType<RadioButton>().Any(b=>b.Text=="Exit app")) throw new Exception("English close");
+                    Snap(dialog,"close-en");
+                    dialog.Close();
+                });
+                form.ChangeLanguage(Lang.Chinese);
                 CloseWith(form,dialog=>{
                     if(dialog.Choice!=CloseAction.Exit || dialog.Remember) throw new Exception("Close defaults");
                     Snap(dialog,"close");
@@ -119,6 +133,10 @@ namespace MicLink
                         if(options.Length!=(pass==0?0:2) || options.Any(b=>!b.Checked))
                             throw new Exception("Pairing options not scoped to speaker mode");
                         Snap(prompt,new[]{"request","speaker","duplex"}[pass]);
+                        form.ChangeLanguage(Lang.English);
+                        if(!prompt.Controls.OfType<Button>().Any(b=>b.Text=="Allow connection")) throw new Exception("English request");
+                        Snap(prompt,new[]{"request-en","speaker-en","duplex-en"}[pass]);
+                        form.ChangeLanguage(Lang.Chinese);
                         if(options.Length>0) options[0].Checked=false;
                         prompt.Close();
                         if(ssl.ReadByte()!=3) throw new Exception("X must reject");
@@ -134,6 +152,12 @@ namespace MicLink
                     if(!form.Visible) throw new Exception("Restore failed");
                     Await(()=>form.Controls.OfType<Label>().Any(l=>l.Text.StartsWith("通话语音")),"Missing profile");
                     Snap(form,"voice");
+                    var activeOutput=pc.Output;
+                    form.ChangeLanguage(Lang.English);
+                    if(!pc.Streaming || pc.Output!=activeOutput ||
+                        !form.Controls.OfType<Label>().Any(l=>l.Text.StartsWith("Voice call"))) throw new Exception("Language change interrupted audio");
+                    Snap(form,"voice-en");
+                    form.ChangeLanguage(Lang.Chinese);
                     var packet=new byte[961];packet[0]=1;
                     for(int j=0;j<50;j++)
                     {
@@ -151,6 +175,11 @@ namespace MicLink
                     Await(()=>form.Controls.OfType<Label>().Any(l=>l.Text.EndsWith("已断开")),"Missing disconnect status");
                     Await(()=>form.Controls.OfType<Label>().Any(l=>l.Text.StartsWith("本次时长 ") && l.Text.Contains("断开时间 ")),"Missing timing");
                     Snap(form,"disconnected");
+                    form.ChangeLanguage(Lang.English);
+                    if(!form.Controls.OfType<Label>().Any(l=>l.Text.StartsWith("Duration ") && l.Text.Contains("Disconnected ")))
+                        throw new Exception("Disconnect language");
+                    Snap(form,"disconnected-en");
+                    form.ChangeLanguage(Lang.Chinese);
                     Await(()=>!form.Controls.OfType<Label>().Any(l=>l.Text.StartsWith("本次时长 ") || l.Text.EndsWith("已断开")),
                         "Disconnect notice did not expire",10000);
                     form.ExitProgram();
@@ -169,7 +198,9 @@ namespace MicLink
                 if(!form.IsDisposed || new ClosePreference(path).Action!=CloseAction.Exit)
                     throw new Exception("Default exit failed");
             }
+            System.IO.File.Delete(languageFile);
             System.IO.File.Delete(path);
+            Console.WriteLine("Chinese and English, persistence, switching while pairing and streaming OK");
             Console.WriteLine("Close prompt, cancel, remember, default exit and disconnect notification OK");
             Console.WriteLine("DPI 100/125/150/200%, tray approval, reject, restore, streaming while hidden, exit OK");
         }

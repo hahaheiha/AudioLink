@@ -6,8 +6,8 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("AudioLink")]
 [assembly: AssemblyProduct("AudioLink")]
-[assembly: AssemblyVersion("1.3.1.0")]
-[assembly: AssemblyFileVersion("1.3.1.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyFileVersion("1.4.0.0")]
 
 namespace MicLink
 {
@@ -16,6 +16,7 @@ namespace MicLink
         static readonly Color Ink=Color.FromArgb(20,36,58), Gray=Color.FromArgb(86,102,125),
             Blue=Color.FromArgb(33,90,225), Green=Color.FromArgb(84,230,188);
         readonly Receiver server;
+        readonly ComboBox language=new ComboBox();
         readonly ComboBox devices=new ComboBox();
         readonly ComboBox sources=new ComboBox();
         readonly PlaybackOptions playback;
@@ -52,16 +53,18 @@ namespace MicLink
             Application.SetCompatibleTextRenderingDefault(false);
             try
             {
+                Lang.Load(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "AudioLink","language.txt"));
                 using(var receiver=new Receiver())
                 using(var form=new App(receiver))
                     Application.Run(form);
             }
             catch(System.Net.Sockets.SocketException ex)
             {
-                MessageBox.Show(ex.ErrorCode==10048?"端口已被占用。请检查系统托盘，或先退出旧版 MicLink 或 AudioLink。":ex.Message,
-                    "AudioLink 无法启动",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                MessageBox.Show(ex.ErrorCode==10048?Lang.T("端口已被占用。请检查系统托盘，或先退出旧版 MicLink 或 AudioLink。"):ex.Message,
+                    Lang.T("AudioLink 无法启动"),MessageBoxButtons.OK,MessageBoxIcon.Information);
             }
-            catch(Exception e) { MessageBox.Show(e.Message,"AudioLink 启动失败",MessageBoxButtons.OK,MessageBoxIcon.Error); }
+            catch(Exception e) { MessageBox.Show(e.Message,Lang.T("AudioLink 启动失败"),MessageBoxButtons.OK,MessageBoxIcon.Error); }
         }
 
         Label TextAt(string text,int x,int y,int w,int h,int size,Color color,bool bold=false)
@@ -84,12 +87,19 @@ namespace MicLink
             server=r;
             closing=new ClosePreference(preferenceFile??System.IO.Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AudioLink","close-action.txt"));
-            Text="AudioLink 1.3.1  ·  无线音频";
             ClientSize=new Size(588,666);
             Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             SetupTray();
             TextAt("AudioLink",30,16,180,45,28,Ink,true);
-            TextAt("无线麦克风  /  手机扬声器",302,24,260,30,15,Gray).TextAlign=ContentAlignment.MiddleRight;
+            TextAt("无线麦克风  /  手机扬声器",204,24,216,30,15,Gray).TextAlign=ContentAlignment.MiddleRight;
+            language.Bounds=new Rectangle(440,26,118,33);
+            language.Font=Face(15,false);
+            language.DropDownStyle=ComboBoxStyle.DropDownList;
+            language.AccessibleName="语言 / Language";
+            language.Items.AddRange(new object[]{Lang.T("跟随系统"),"简体中文","English"});
+            language.SelectedIndex=Lang.Choice;
+            language.SelectionChangeCommitted+=delegate {ChangeLanguage(language.SelectedIndex);};
+            Controls.Add(language);
             status=TextAt("",48,93,490,42,24,Color.White,true);
             peer=TextAt("",49,132,490,24,14,Color.FromArgb(191,207,230));
             meter=MakeMeter("手机麦克风",160,Green,()=>level);
@@ -103,10 +113,7 @@ namespace MicLink
             {
                 Endpoint d=devices.SelectedItem as Endpoint;
                 server.Output=d;
-                route.Text=d==null?"手机仅作扬声器时无需设置此项。":
-                    d.Steam?"通话软件的麦克风请选择 Steam Streaming Microphone。":
-                    d.Cable?"通话软件的麦克风请选择 CABLE Output。":
-                    "当前为直接试听，建议戴耳机以免产生回声。";
+                UpdateRoute();
             };
             Controls.Add(devices);
             route=TextAt("",30,333,531,26,13,Gray);
@@ -118,17 +125,55 @@ namespace MicLink
             playback=new PlaybackOptions(this,30,436,528,server,server.SetLocalOptions);
             localHint=TextAt("",30,465,530,25,13,Gray);
             TextAt("局域网设备",30,498,210,33,16,Ink,true);
-            ActionAt("搜索手机",466,498,92,32,false,delegate { server.Search(); phones.Text="正在搜索…"; ticks=0; });
+            ActionAt("搜索手机",466,498,92,32,false,delegate { server.Search(); phones.Text=Lang.T("正在搜索…"); ticks=0; });
             phones=TextAt("",30,534,530,26,14,Ink);
             addresses=TextAt("",30,561,530,25,13,Gray);
             mute=ActionAt("麦克风静音",30,598,165,43,true,delegate { ToggleMute(); });
             quietSpeaker=ActionAt("暂停共享声音",208,598,173,43,true,delegate { ToggleSpeaker(); });
             stop=ActionAt("断开",394,598,164,43,false,delegate { server.Disconnect();UpdateView(); });
+            CaptureCaptions();
             LoadDevices();
-            UpdateView();
+            RefreshLanguage();
             timer.Tick+=delegate {UpdateView();};
             timer.Start();
         }
+        void UpdateRoute()
+        {
+            var d=server.Output;
+            route.Text=Lang.T(d==null?"仅作扬声器无需此项。使用麦克风时可安装 VB-CABLE。":
+                d.Steam?"通话软件的麦克风请选择 Steam Streaming Microphone。":
+                d.Cable?"通话软件的麦克风请选择 CABLE Output。":
+                "当前为直接试听，建议戴耳机以免产生回声。");
+        }
+        internal void ChangeLanguage(int choice)
+        {
+            if(!Lang.Save(choice))
+                MessageBox.Show(Lang.T("无法保存语言选择。"),"AudioLink",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            RefreshLanguage();
+        }
+        static void TranslateMenu(ToolStripItemCollection items)
+        {
+            foreach(ToolStripItem item in items)
+            {
+                if(item.Tag==null) item.Tag=item.Text;
+                item.Text=Lang.T((string)item.Tag);
+                var sub=item as ToolStripMenuItem;
+                if(sub!=null && sub.HasDropDownItems) TranslateMenu(sub.DropDownItems);
+            }
+        }
+        void RefreshLanguage()
+        {
+            ApplyLanguage();
+            Text="AudioLink 1.4.0  ·  "+Lang.T("无线音频");
+            language.Items[0]=Lang.T("跟随系统");
+            language.SelectedIndex=Lang.Choice;
+            TranslateMenu(trayMenu.Items);
+            if(request!=null && !request.IsDisposed) request.ApplyLanguage();
+            UpdateRoute();
+            ticks=0;
+            UpdateView();
+        }
+
         Panel MakeMeter(string title,int y,Color color,Func<double> value)
         {
             TextAt(title,49,y,94,25,13,color,true);
@@ -179,7 +224,7 @@ namespace MicLink
         void SaveChoice(CloseAction action)
         {
             if(!closing.Save(action))
-                MessageBox.Show("无法保存关闭偏好，请检查本地应用数据文件夹的写入权限。","AudioLink",
+                MessageBox.Show(Lang.T("无法保存关闭偏好，请检查本地应用数据文件夹的写入权限。"),"AudioLink",
                     MessageBoxButtons.OK,MessageBoxIcon.Warning);
         }
         void ToggleMute()
@@ -266,7 +311,7 @@ namespace MicLink
             if(index<0) index=list.FindIndex(d=>d.Cable);
             if(index<0) index=list.FindIndex(d=>d.Steam);
             devices.SelectedIndex=index;
-            if(index<0) {server.Output=null;route.Text="仅作扬声器无需此项。使用麦克风时可安装 VB-CABLE。";}
+            if(index<0) {server.Output=null;UpdateRoute();}
             list.RemoveAll(d=>String.IsNullOrEmpty(d.DeviceId));
             string key=LoopbackSource.DefaultId();
             sources.Items.Clear();
@@ -286,7 +331,7 @@ namespace MicLink
 #if TEST
                 NoticeCount++;
 #endif
-                if(!SilentPreview) tray.ShowBalloonTip(3500,"AudioLink · 连接已断开",
+                if(!SilentPreview) tray.ShowBalloonTip(3500,Lang.T("AudioLink · 连接已断开"),
                     ended.Summary+Environment.NewLine+ended.Peer,ToolTipIcon.Info);
             }
             bool live=server.Streaming;
@@ -305,47 +350,47 @@ namespace MicLink
                 lastDisconnect=null;
             bool quiet=server.Muted;
             bool reconnect=idle && server.CanResume;
-            status.Text=live?(server.Mode==Receiver.Duplex?"正在双向传音":server.HasSpeaker?
-                (server.SpeakerMuted?"已暂停共享":"正在向手机播放"):(quiet?"麦克风已静音":"正在接收麦克风")) :
-                pairing?"收到连接请求": reconnect?"等待手机重连":idle?"等待手机连接":"正在建立连接";
+            status.Text=live?(server.Mode==Receiver.Duplex?Lang.T("正在双向传音"):server.HasSpeaker?
+                (server.SpeakerMuted?Lang.T("已暂停共享"):Lang.T("正在向手机播放")):(quiet?Lang.T("麦克风已静音"):Lang.T("正在接收麦克风"))) :
+                pairing?Lang.T("收到连接请求"): reconnect?Lang.T("等待手机重连"):idle?Lang.T("等待手机连接"):Lang.T("正在建立连接");
             string tooltip="AudioLink · "+status.Text;
             if(tray.Text!=tooltip) tray.Text=tooltip;
-            string profile=live?server.MicProfile:"";
-            peer.Text=server.Error!=""?server.Error:idle?
-                (lastDisconnect!=null?lastDisconnect.Peer+" 已断开":"打开手机上的 AudioLink，选择这台电脑。"):
+            string profile=live?Lang.T(server.MicProfile):"";
+            peer.Text=server.Error!=""?Lang.T(server.Error):idle?
+                (lastDisconnect!=null?lastDisconnect.Peer+Lang.T(" 已断开"):Lang.T("打开手机上的 AudioLink，选择这台电脑。")):
                 (profile==""?name:profile+"   ·   "+name);
             devices.Enabled=sources.Enabled=refresh.Enabled=idle && !reconnect;
             bool local=LocalPlayback.Supported(server.Source);
             playback.Sync(server);
             playback.Enable(local && (devices.Enabled || (live && server.HasSpeaker)));
-            localHint.Text=server.LocalWarning!=""?server.LocalWarning:
-                !local?"仅对选中的实体播放设备执行自动静音。":
-                !server.MuteLocal?"电脑保留原有音量，声音同时发送到手机。":
-                !server.RestoreLocal?"断开后电脑将保持静音，需手动恢复。":
-                "仅手机播放。断开或退出时，恢复所选设备原来的音量与静音状态。";
+            localHint.Text=server.LocalWarning!=""?Lang.T(server.LocalWarning):
+                !local?Lang.T("仅对选中的实体播放设备执行自动静音。"):
+                !server.MuteLocal?Lang.T("电脑保留原有音量，声音同时发送到手机。"):
+                !server.RestoreLocal?Lang.T("断开后电脑将保持静音，需手动恢复。"):
+                Lang.T("仅手机播放。断开或退出时，恢复所选设备原来的音量与静音状态。");
             localHint.ForeColor=server.LocalWarning!="" || (local && server.MuteLocal && !server.RestoreLocal)?
                 Color.FromArgb(173,74,21):Gray;
             trayMute.Enabled=mute.Enabled=live && server.HasMic;
             traySpeaker.Enabled=quietSpeaker.Enabled=live && server.HasSpeaker;
             mute.BackColor=mute.Enabled?Blue:Color.FromArgb(230,237,252);
             quietSpeaker.BackColor=quietSpeaker.Enabled?Blue:Color.FromArgb(230,237,252);
-            trayMute.Text=mute.Text=quiet?"开启麦克风":"麦克风静音";
-            traySpeaker.Text=quietSpeaker.Text=server.SpeakerMuted?"恢复共享声音":"暂停共享声音";
+            trayMute.Text=mute.Text=quiet?Lang.T("开启麦克风"):Lang.T("麦克风静音");
+            traySpeaker.Text=quietSpeaker.Text=server.SpeakerMuted?Lang.T("恢复共享声音"):Lang.T("暂停共享声音");
             trayStop.Enabled=stop.Enabled=(!idle && !pairing) || reconnect;
-            trayStop.Text=stop.Text=reconnect?"取消重连":"断开连接";
+            trayStop.Text=stop.Text=reconnect?Lang.T("取消重连"):Lang.T("断开连接");
             timer.Interval=Visible?50:200;
             if(!Visible) return;
             level=live && !quiet?Math.Max(level*.82,Math.Max(0,1+20*Math.Log10(Math.Max(1,server.Level)/32768.0)/54)):0;
             meter.Invalidate();
             speakerLevel=live && !server.SpeakerMuted?Math.Max(speakerLevel*.82,Math.Max(0,1+20*Math.Log10(Math.Max(1,server.SpeakerLevel)/32768.0)/54)):0;
             speakerMeter.Invalidate();
-            details.Text=lastDisconnect!=null?lastDisconnect.Summary:"48 kHz    /    16 bit    ·    TLS 加密   "+(live?
-                "   "+DisconnectNotice.FormatDuration(server.Elapsed)+"   ·   "+(server.HasSpeaker?"立体声播放":"麦克风单声道"):"");
+            details.Text=lastDisconnect!=null?lastDisconnect.Summary:Lang.T("48 kHz    /    16 bit    ·    TLS 加密   ")+(live?
+                "   "+DisconnectNotice.FormatDuration(server.Elapsed)+"   ·   "+(server.HasSpeaker?Lang.T("立体声播放"):Lang.T("麦克风单声道")):"");
             if(ticks++%20==0)
             {
                 string[] seen=server.Phones();
-                phones.Text=live?name:!server.Discoverable?"自动发现不可用，请在手机上输入电脑 IP。":
-                    seen.Length==0?"暂未发现手机，请检查两端是否接入同一局域网。":string.Join("    ",seen,0,Math.Min(2,seen.Length))+(seen.Length>2?"  等 "+seen.Length+" 台":"");
+                phones.Text=live?name:!server.Discoverable?Lang.T("自动发现不可用，请在手机上输入电脑 IP。"):
+                    seen.Length==0?Lang.T("暂未发现手机，请检查两端是否接入同一局域网。"):string.Join("    ",seen,0,Math.Min(2,seen.Length))+(seen.Length>2?Lang.T("  等 ")+seen.Length+Lang.T(" 台"):"");
                 addresses.Text=Environment.MachineName+"   ·   "+string.Join("   /   ",Receiver.Addresses());
             }
         }

@@ -58,6 +58,7 @@ namespace MicLink
             };
             outputs.SelectedIndexChanged+=delegate {UpdateTime();};
             sources.SelectedIndexChanged+=delegate {UpdateTime();};
+            CaptureCaptions();
             UpdateTime();
             // A newly opened request must not accept a stray Enter key.
             ActiveControl=reject;
@@ -97,7 +98,7 @@ namespace MicLink
             int left=Math.Max(0,45-(int)(DateTime.UtcNow-started).TotalSeconds);
             string hint=physical && playback!=null && playback.Mute && !playback.Restore?
                 "断开后电脑将保持静音":"核对手机配对码后允许连接";
-            prompt.Text=accept.Enabled?hint+"   ·   "+left+" 秒":error;
+            prompt.Text=accept.Enabled?Lang.T(hint)+"   ·   "+left+Lang.T(" 秒"):Lang.T(error);
         }
         public void Dismiss() {resolved=true;Close();}
         protected override void OnFormClosing(FormClosingEventArgs e)
