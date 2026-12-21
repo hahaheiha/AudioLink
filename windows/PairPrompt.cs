@@ -10,6 +10,7 @@ namespace MicLink
         readonly Receiver receiver;
         readonly ComboBox outputs=new ComboBox();
         readonly ComboBox sources=new ComboBox();
+        readonly PlaybackOptions playback;
         readonly int mode;
         readonly Button accept;
         readonly Label prompt;
@@ -25,7 +26,8 @@ namespace MicLink
             mode=server.Mode;
             bool mic=server.HasMic,speaker=server.HasSpeaker;
             int extra=mode==Receiver.Duplex?75:0;
-            ClientSize=new Size(456,384+extra);
+            int optionsHeight=speaker?38:0;
+            ClientSize=new Size(456,384+extra+optionsHeight);
             MinimizeBox=false;
             TopMost=true;
             var ink=Color.FromArgb(20,36,58);
@@ -36,17 +38,22 @@ namespace MicLink
             var digits=Caption(code,28,100,400,64,32,Color.FromArgb(84,230,188),true);
             digits.BackColor=ink;
             digits.TextAlign=ContentAlignment.MiddleCenter;
-            prompt=Caption("",27,248+extra,405,39,14,gray,false);
+            prompt=Caption("",27,248+extra+optionsHeight,405,39,14,gray,false);
             var devices=WaveSink.Devices();
             if(mic) Selector(outputs,devices,server.Output,175,"手机麦克风  →  电脑输出");
-            if(speaker) Selector(sources,devices.FindAll(d=>d.DeviceId!=null),server.Source,175+extra,"共享此设备的所有声音  →  手机");
+            if(speaker)
+            {
+                Selector(sources,devices.FindAll(d=>d.DeviceId!=null),server.Source,175+extra,"共享此设备的所有声音  →  手机");
+                playback=new PlaybackOptions(this,28,248+extra,400,server,null);
+            }
             var reject=Choice("拒绝",28,144,Color.FromArgb(228,236,252),blue);
             reject.Click+=delegate {Close();};
             CancelButton=reject;
             accept=Choice("允许连接",184,244,blue,Color.White);
             accept.Click+=delegate
             {
-                if(receiver.Allow(Code,outputs.SelectedItem as Endpoint,sources.SelectedItem as Endpoint,mode)) selected();
+                if(receiver.Allow(Code,outputs.SelectedItem as Endpoint,sources.SelectedItem as Endpoint,mode,
+                    playback!=null && playback.Mute,playback!=null && playback.Restore)) selected();
                 Dismiss();
             };
             outputs.SelectedIndexChanged+=delegate {UpdateTime();};
@@ -84,9 +91,13 @@ namespace MicLink
         public void UpdateTime()
         {
             string error=Receiver.RouteError(mode,outputs.SelectedItem as Endpoint,sources.SelectedItem as Endpoint);
+            bool physical=LocalPlayback.Supported(sources.SelectedItem as Endpoint);
+            if(playback!=null) playback.Enable(physical);
             accept.Enabled=error=="";
             int left=Math.Max(0,45-(int)(DateTime.UtcNow-started).TotalSeconds);
-            prompt.Text=accept.Enabled?"核对手机配对码后允许连接   ·   "+left+" 秒":error;
+            string hint=physical && playback!=null && playback.Mute && !playback.Restore?
+                "断开后电脑将保持静音":"核对手机配对码后允许连接";
+            prompt.Text=accept.Enabled?hint+"   ·   "+left+" 秒":error;
         }
         public void Dismiss() {resolved=true;Close();}
         protected override void OnFormClosing(FormClosingEventArgs e)

@@ -12,6 +12,8 @@ namespace MicLink
         readonly Receiver server;
         readonly ComboBox devices=new ComboBox();
         readonly ComboBox sources=new ComboBox();
+        readonly PlaybackOptions playback;
+        readonly Label localHint;
         readonly Timer timer=new Timer();
         readonly Label status,peer,route,phones,addresses,details;
         readonly Button stop,mute,refresh,quietSpeaker;
@@ -70,8 +72,8 @@ namespace MicLink
         public App(Receiver r)
         {
             server=r;
-            Text="MicLink 1.2  ·  无线音频";
-            ClientSize=new Size(588,650);
+            Text="MicLink 1.2.1  ·  无线音频";
+            ClientSize=new Size(588,678);
             Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             SetupTray();
             TextAt("MicLink",30,16,180,45,28,Ink,true);
@@ -101,15 +103,16 @@ namespace MicLink
             sources.Font=Face(16,false);sources.DropDownStyle=ComboBoxStyle.DropDownList;
             sources.SelectedIndexChanged+=delegate {server.Source=sources.SelectedItem as Endpoint;};
             Controls.Add(sources);
-            TextAt("仅在允许共享后发送该设备上的声音，电脑仍可正常播放。",30,434,530,27,13,Gray);
-            TextAt("局域网设备",30,470,210,33,16,Ink,true);
-            ActionAt("搜索手机",466,470,92,32,false,delegate { server.Search(); phones.Text="正在搜索…"; ticks=0; });
-            phones=TextAt("",30,506,530,26,14,Ink);
-            addresses=TextAt("",30,533,530,25,13,Gray);
-            mute=ActionAt("麦克风静音",30,570,165,43,true,delegate { ToggleMute(); });
-            quietSpeaker=ActionAt("暂停共享声音",208,570,173,43,true,delegate { ToggleSpeaker(); });
-            stop=ActionAt("断开",394,570,164,43,false,delegate { server.Disconnect();UpdateView(); });
-            TextAt("关闭窗口后仍在托盘运行，右键托盘图标可退出。",30,616,530,26,13,Gray);
+            playback=new PlaybackOptions(this,30,436,528,server,server.SetLocalOptions);
+            localHint=TextAt("",30,465,530,25,13,Gray);
+            TextAt("局域网设备",30,498,210,33,16,Ink,true);
+            ActionAt("搜索手机",466,498,92,32,false,delegate { server.Search(); phones.Text="正在搜索…"; ticks=0; });
+            phones=TextAt("",30,534,530,26,14,Ink);
+            addresses=TextAt("",30,561,530,25,13,Gray);
+            mute=ActionAt("麦克风静音",30,598,165,43,true,delegate { ToggleMute(); });
+            quietSpeaker=ActionAt("暂停共享声音",208,598,173,43,true,delegate { ToggleSpeaker(); });
+            stop=ActionAt("断开",394,598,164,43,false,delegate { server.Disconnect();UpdateView(); });
+            TextAt("关闭窗口后仍在托盘运行，右键托盘图标可退出。",30,644,530,26,13,Gray);
             LoadDevices();
             UpdateView();
             timer.Tick+=delegate {UpdateView();};
@@ -251,6 +254,16 @@ namespace MicLink
             if(tray.Text!=tooltip) tray.Text=tooltip;
             peer.Text=server.Error!=""?server.Error: idle?"打开手机上的 MicLink，选择这台电脑。":name;
             devices.Enabled=sources.Enabled=refresh.Enabled=idle && !reconnect;
+            bool local=LocalPlayback.Supported(server.Source);
+            playback.Sync(server);
+            playback.Enable(local && (devices.Enabled || (live && server.HasSpeaker)));
+            localHint.Text=server.LocalWarning!=""?server.LocalWarning:
+                !local?"仅对选中的实体播放设备执行自动静音。":
+                !server.MuteLocal?"电脑保留原有音量，声音同时发送到手机。":
+                !server.RestoreLocal?"断开后电脑将保持静音，需手动恢复。":
+                "仅手机播放。断开或退出时，恢复所选设备原来的音量与静音状态。";
+            localHint.ForeColor=server.LocalWarning!="" || (local && server.MuteLocal && !server.RestoreLocal)?
+                Color.FromArgb(173,74,21):Gray;
             trayMute.Enabled=mute.Enabled=live && server.HasMic;
             traySpeaker.Enabled=quietSpeaker.Enabled=live && server.HasSpeaker;
             mute.BackColor=mute.Enabled?Blue:Color.FromArgb(230,237,252);

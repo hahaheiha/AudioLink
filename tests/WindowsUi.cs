@@ -58,6 +58,15 @@ namespace MicLink
                 Application.DoEvents();
                 Console.WriteLine("Native window client size "+form.ClientSize);
                 if(pc.Output==null || !(pc.Output.Steam || pc.Output.Cable)) throw new Exception("Virtual device required");
+                var checks=form.Controls.OfType<CheckBox>().ToArray();
+                if(checks.Length!=2 || checks.Any(b=>!b.Checked)) throw new Exception("Local playback defaults");
+                if(checks.All(b=>b.Enabled))
+                {
+                    checks[0].Checked=false;
+                    if(pc.MuteLocal || checks[1].Enabled) throw new Exception("Mirror settings");
+                    checks[0].Checked=true;
+                    if(!pc.MuteLocal || !checks[1].Enabled) throw new Exception("Restore settings");
+                }
                 Snap(form,"main");
                 form.Close();
                 if(form.IsDisposed || form.Visible) throw new Exception("Close-to-tray failed");
@@ -79,9 +88,14 @@ namespace MicLink
                     if(pc.Streaming || prompt.Code!=pc.Code) throw new Exception("Unexpected permission");
                     if(pass<3)
                     {
+                        var options=prompt.Controls.OfType<CheckBox>().ToArray();
+                        if(options.Length!=(pass==0?0:2) || options.Any(b=>!b.Checked))
+                            throw new Exception("Pairing options not scoped to speaker mode");
                         Snap(prompt,new[]{"request","speaker","duplex"}[pass]);
+                        if(options.Length>0) options[0].Checked=false;
                         prompt.Close();
                         if(ssl.ReadByte()!=3) throw new Exception("X must reject");
+                        if(!pc.MuteLocal) throw new Exception("Rejected changes applied");
                         Await(()=>pc.Peer=="","Rejection cleanup");
                         continue;
                     }

@@ -23,6 +23,10 @@ namespace MicLink
         public volatile Endpoint Source;
         public volatile int SpeakerLevel,SpeakerFrames;
         public volatile bool SpeakerMuted=false;
+        readonly LocalPlayback localPlayback=new LocalPlayback();
+        public bool MuteLocal {get; private set;}
+        public bool RestoreLocal {get; private set;}
+        public volatile string LocalWarning="";
         public DateTime Started;
         Endpoint approvedSource,approvedOutput;
         int approvedMode;
@@ -73,6 +77,7 @@ namespace MicLink
         }
         public Receiver()
         {
+            MuteLocal=RestoreLocal=true;
             using(var key=RSA.Create(2048))
             {
                 var req=new CertificateRequest("CN=MicLink",key,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
@@ -158,7 +163,8 @@ namespace MicLink
                 return "请为两个方向选择不同设备，避免声音回传";
             return "";
         }
-        public bool Allow(string displayedCode,Endpoint selection=null,Endpoint source=null,int displayedMode=0)
+        public bool Allow(string displayedCode,Endpoint selection=null,Endpoint source=null,int displayedMode=0,
+                          bool? muteLocal=null,bool? restoreLocal=null)
         {
             lock(gate)
             {
@@ -167,11 +173,49 @@ namespace MicLink
                 approvedOutput=Output=selection??Output;
                 approvedSource=Source=source??Source;
                 approvedMode=Mode;
+                if(HasSpeaker)
+                {
+                    MuteLocal=muteLocal??MuteLocal;
+                    RestoreLocal=restoreLocal??RestoreLocal;
+                }
                 trusted=pending;
                 expires=DateTime.UtcNow.AddMinutes(2);
                 Code="";
                 return true;
             }
+        }
+        public void SetLocalOptions(bool mute,bool restore)
+        {
+            lock(gate)
+            {
+                MuteLocal=mute;
+                RestoreLocal=restore;
+                if(Streaming && HasSpeaker && trusted!=null && !closing)
+                {
+                    if(mute)
+                    {
+                        LocalWarning="";
+                        StartLocalMute();
+                    }
+                    else EndLocalMute(true);
+                }
+            }
+        }
+        void StartLocalMute()
+        {
+            if(!MuteLocal) return;
+            try {localPlayback.Start(approvedSource);}
+            catch(Exception)
+            {
+                EndLocalMute(true);
+                LocalWarning="电脑静音失败，请检查所选设备的音量设置";
+                MuteLocal=false;
+            }
+        }
+        void EndLocalMute(bool restore)
+        {
+            try {localPlayback.End(restore);}
+            catch(Exception) {LocalWarning="未能恢复原设备的音量，请检查 Windows 声音设置";}
         }
         public void Disconnect(string displayedCode=null)
         {
@@ -181,6 +225,7 @@ namespace MicLink
                 blocked=current??trusted;
                 trusted=null;
                 Code="";
+                EndLocalMute(RestoreLocal);
             }
         }
         static void ReadAll(Stream s,byte[] data)
@@ -238,6 +283,7 @@ namespace MicLink
                         current=token;
                         owner=true;
                         Error="";
+                        LocalWarning="";
                         Peer=Clean(Encoding.UTF8.GetString(name))+"  ·  "+((IPEndPoint)tcp.Client.RemoteEndPoint).Address;
                         if(!resume)
                         {
@@ -286,7 +332,21 @@ namespace MicLink
                         {
                             Frames=Drops=SpeakerFrames=0;
                             Started=DateTime.UtcNow;
-                            Streaming=true;
+                            lock(gate)
+                            {
+                                if(closing || trusted!=token) {ssl.WriteByte(3);return;}
+                                if(HasSpeaker && MuteLocal)
+                                {
+                                    StartLocalMute();
+                                    if(!MuteLocal)
+                                    {
+                                        trusted=null;
+                                        ssl.WriteByte(6);
+                                        return;
+                                    }
+                                }
+                                Streaming=true;
+                            }
                             ssl.WriteByte(2);
                             if(capture==null) Receive(ssl,token,sink,true);
                             else Share(tcp,ssl,token,sink,capture);
@@ -310,6 +370,7 @@ namespace MicLink
             {
                 if(owner) lock(gate)
                 {
+                    EndLocalMute(RestoreLocal);
                     if(Streaming) expires=DateTime.UtcNow.AddMinutes(2);
                     else trusted=null;
                     Streaming=false;Level=SpeakerLevel=0;Peer="";Code="";pending=current=null;
@@ -379,9 +440,17 @@ namespace MicLink
             }
             finally
             {
+                // Restore before waiting for a blocked TLS read. On Windows shutting
+                // down Receive alone can leave an outstanding read waiting for timeout.
+                lock(gate) EndLocalMute(RestoreLocal);
                 if(!reader.IsCompleted)
-                    try {tcp.Client.Shutdown(SocketShutdown.Receive);} catch(SocketException) {}
-                try {reader.GetAwaiter().GetResult();} catch(IOException) {}
+                {
+                    if(!Authorized(token)) tcp.Close();
+                    else try {tcp.Client.Shutdown(SocketShutdown.Receive);} catch(SocketException) {}
+                }
+                try {reader.GetAwaiter().GetResult();}
+                catch(IOException) {}
+                catch(ObjectDisposedException) {}
             }
         }
         public void Dispose()
