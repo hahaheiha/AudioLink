@@ -52,7 +52,7 @@ namespace MicLink
         static bool Measure(Endpoint cable,int batch,bool enhanced)
         {
             const int total=300;
-            int drops=0,frames=0,quiet=0,gaps=0,missing=0;
+            int maxLateMs=0,drops=0,frames=0,quiet=0,gaps=0,missing=0;
             var tone=new byte[WaveSink.FrameBytes];
             for(int i=0;i<480;i++)
             {
@@ -81,6 +81,7 @@ namespace MicLink
                 {
                     while(sent<total && clock.ElapsedMilliseconds>=sent*10)
                     {
+                        maxLateMs=Math.Max(maxLateMs,(int)clock.ElapsedMilliseconds-sent*10);
                         for(int i=0;i<batch;i++)
                         {
                             tone.CopyTo(processed,0);
@@ -94,8 +95,8 @@ namespace MicLink
                     Thread.Sleep(1);
                 }
             }
-            Console.WriteLine((enhanced?"Enhanced ":"Dry ")+"VB-CABLE batch {0} ms, sent {1}, dropped {2}, audible frames {3}, internal gaps {4}, silent {5} ms",
-                batch*10,total,drops,frames,gaps,missing*10);
+            Console.WriteLine((enhanced?"Enhanced ":"Dry ")+"VB-CABLE batch {0} ms, sent {1}, dropped {2}, audible frames {3}, internal gaps {4}, silent {5} ms, max feeder lag {6} ms",
+                batch*10,total,drops,frames,gaps,missing*10,maxLateMs);
             return drops==0 && frames>=total-5 && missing<=5;
         }
     }

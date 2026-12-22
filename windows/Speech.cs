@@ -85,13 +85,14 @@ namespace MicLink
     sealed class Speech : IDisposable
     {
         readonly Endpoint output,source;
+        readonly bool localEcho;
         WebRtcApm apm;
         SpeechOptions current;
         EchoReference reference;
         public string Warning {get;private set;}
-        public Speech(Endpoint output,Endpoint source)
+        public Speech(Endpoint output,Endpoint source,bool localEcho=true)
         {
-            this.output=output;this.source=source;Warning="";
+            this.output=output;this.source=source;this.localEcho=localEcho;Warning="";
         }
 
         static bool TryReference(Endpoint output,Endpoint source,out EchoReference reference)
@@ -107,7 +108,7 @@ namespace MicLink
             current=options;
             Warning="";
             if(!options.Enabled) return;
-            if(options.Echo && (skipEcho || !TryReference(output,source,out reference)))
+            if(localEcho && options.Echo && (skipEcho || !TryReference(output,source,out reference)))
                 Warning="回声消除不可用，请检查电脑播放设备。";
             if(options.Noise || options.Gain || reference!=null)
                 apm=new WebRtcApm(options.Noise,options.Level,options.Gain,reference!=null);

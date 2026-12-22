@@ -1,6 +1,6 @@
 # AudioLink
 
-[English](README.en.md) · [下载最新版](https://github.com/hahaheiha/AudioLink/releases/latest) · [使用说明](dist/1.5.0/使用说明.txt)
+[English](README.en.md) · [下载最新版](https://github.com/hahaheiha/AudioLink/releases/latest) · [使用说明](dist/1.6.0/使用说明.txt)
 
 把安卓手机当作 Windows 电脑的无线麦克风、扬声器，或同时使用两者。音频在局域网内传输，无需注册账号。
 
@@ -49,7 +49,7 @@ Android 在麦克风和双向模式下默认使用普通麦克风，保留之前
 
 麦克风串流时，Windows 显示本次连接收到相邻两帧的最大时间间隔和输出队列满时丢弃的帧数。每帧 10 毫秒，收到的间隔可能因手机调度、网络或电脑负载而变化。输出丢帧只统计电脑播放端，计数为 0 也可能有上游静音或下游语音处理。重新连接后统计清零。
 
-## 电脑端语音增强
+## 语音增强
 
 在 Windows 的「手机麦克风 → 电脑输出」右侧点「语音增强」。总开关默认关闭。更改即时生效，电脑会记住选择。
 
@@ -59,11 +59,13 @@ Android 在麦克风和双向模式下默认使用普通麦克风，保留之前
 
 轻声或尾音被削弱时试低档。风扇等持续底噪过大时试高档。自动增益会平衡说话音量并限制峰值。
 
-戴耳机时建议关闭回声消除。外放有回声时，先在电脑播放设备下拉框中选择实际扬声器，再开启回声消除。
+戴耳机时建议关闭回声消除。普通麦克风下，在 Windows 勾选「回声消除」即可自动选择处理位置。降噪与自动增益仍在电脑端运行。
 
-开启后，电脑在麦克风串流期间读取所选播放设备的混合声音作为本地参考。仅作麦克风时不会把电脑声音发给手机。
+双向传音时，请将游戏和队友语音输出到所选的电脑播放设备，建议勾选「串流时静音电脑」。手机使用播放器实际接收的声音作为参考，先消除外放回声再传回电脑。可在增强窗口确认「手机正在消除回声」。
 
-请使用独立于麦克风输出的实体播放设备。参考不可用时，界面会提示，其他已选增强功能可继续使用。
+仅用手机作麦克风时，请在连接前选择电脑实际外放的实体扬声器。电脑从该设备获取本地参考音频，不把电脑声音发给手机。仅作扬声器时无需处理。
+
+系统通话语音使用 Android 自带的回声处理，开关不控制系统音效。旧版手机的普通双向模式仍由电脑尝试消除回声。新手机端需要 ARM64 或 x86-64 及兼容的原生库环境。若加载失败，界面提示未消除回声，传音和其他增强继续工作。
 
 增强只作用于手机发往电脑的麦克风声音。关闭总开关即可对比原声。
 
@@ -98,7 +100,9 @@ Android 在麦克风和双向模式下默认使用普通麦克风，保留之前
 
 ## 构建与测试
 
-在 PowerShell 中运行。需 Windows 自带的 .NET Framework C# 编译器和 JDK 17。Android 依赖为 SDK Platform 35 和 Build Tools 35.0.0，手机端不依赖 Gradle、Android Studio 或第三方库。
+在 PowerShell 中运行。需 Windows 自带的 .NET Framework C# 编译器和 JDK 17。Android 依赖为 SDK Platform 35 和 Build Tools 35.0.0，手机端无需 Gradle 或 Android Studio。
+
+构建 APK 还需 [Zig 0.13.0 Windows x64](https://ziglang.org/download/0.13.0/zig-windows-x86_64-0.13.0.zip)，解压到 `.tools/zig-windows-x86_64-0.13.0/`。压缩包 SHA-256 为 `d859994725ef9402381e557c60bb57497215682e355204d754ee3df75ee3c158`。脚本交叉编译 JNI，使用同一 WebRTC 包的 Android 库，并从 Maven Central 下载并验证 fbjni 0.7.0，仅取其中的 Android NDK libc++ 运行库。APK 包含两套库的许可说明。手机端首次启用时从已签名的 APK 加载相应架构的库，无需联网。
 
 Windows 首次构建或测试会从 NuGet 下载固定版本的 [SoundFlow.Extensions.WebRtc.Apm 1.4.2](https://www.nuget.org/packages/SoundFlow.Extensions.WebRtc.Apm/1.4.2)，验证包的 SHA-256 后，仅将其中的 x86/x64 原生 WebRTC APM 及[许可说明](THIRD-PARTY-NOTICES.txt)嵌入 EXE。已缓存的构建可离线运行。首次开启增强时，程序将当前架构的模块解压至 `%LOCALAPPDATA%\AudioLink\apm` 并核对文件内容。使用增强无需联网或安装 .NET 8。
 
@@ -112,6 +116,8 @@ Windows 首次构建或测试会从 NuGet 下载固定版本的 [SoundFlow.Exten
 # 使用回环端口 44961。包括每 120 毫秒一批的麦克风回环测试。完整测试需要 VB-CABLE 和另一个播放设备。
 # 仅在 VB-CABLE 没有承载其他音频时运行。合成测试音仅发送到虚拟设备，第二个设备只播放静音。
 .\tests\test.ps1
+# 在 Windows x64 上用合成音频测试手机 Java 和 JNI 路径
+.\tests\phone-echo.ps1
 # 编译后测试中英文切换、托盘、关闭偏好、断开提醒、配对弹窗和四档 DPI，预览图保存在 build
 .\tests\ui.ps1
 # 可选实机测试。需 VB-CABLE，会短暂静音指定音箱，在本机回环端口检测合成音。

@@ -6,8 +6,8 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("AudioLink")]
 [assembly: AssemblyProduct("AudioLink")]
-[assembly: AssemblyVersion("1.5.0.0")]
-[assembly: AssemblyFileVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
+[assembly: AssemblyFileVersion("1.6.0.0")]
 
 namespace MicLink
 {
@@ -189,7 +189,7 @@ namespace MicLink
         void RefreshLanguage()
         {
             ApplyLanguage();
-            Text="AudioLink 1.5.0  ·  "+Lang.T("无线音频");
+            Text="AudioLink 1.6.0  ·  "+Lang.T("无线音频");
             language.Items[0]=Lang.T("跟随系统");
             language.SelectedIndex=Lang.Choice;
             TranslateMenu(trayMenu.Items);

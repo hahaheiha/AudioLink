@@ -148,7 +148,7 @@ namespace MicLink
                 case "语音增强 · 关": return "Voice FX · Off";
                 case "语音增强 · 检查": return "Voice FX · Check";
                 case "无法保存语音增强设置。": return "Could not save voice settings.";
-                case "启用电脑端语音增强": return "Enhance voice on this PC";
+                case "启用语音增强": return "Enable voice enhancement";
                 case "推荐手机使用普通麦克风，避免重复处理。": return "Use Standard mic on the phone to avoid processing twice.";
                 case "降噪": return "Noise suppression";
                 case "低": return "Low";
@@ -159,8 +159,15 @@ namespace MicLink
                 case "自动跟踪底噪。日常通话和游戏建议用中档。": return "Adapts to background noise. Use Medium for calls and games.";
                 case "自动增益": return "Automatic gain";
                 case "自动平衡说话音量，限制过大的声音。": return "Balances speech volume and limits loud peaks.";
+                case "手机回声消除不可用，未消除回声。": return "Phone echo cancellation unavailable. Echo is not filtered.";
+                case "手机正在消除回声": return "Echo cancellation active on the phone";
+                case "正在等待手机启用回声消除…": return "Waiting for phone echo cancellation…";
+                case "连接后自动选择回声消除位置。": return "Echo processing location is selected on connection.";
+                case "通话语音由手机系统管理回声消除。": return "Voice call mode uses Android's echo control.";
+                case "旧版手机由电脑消除回声，建议更新手机端。": return "PC echo control for older phones. Update the phone app.";
+                case "仅扬声器模式无需回声消除。": return "Speaker-only mode has no mic to process.";
                 case "回声消除": return "Echo cancellation";
-                case "戴耳机时建议关闭。开启后使用所选电脑播放设备的声音作为本地参考。": return "Turn off for headphones. Uses the selected PC playback device as a local echo reference.";
+                case "戴耳机时建议关闭。普通麦克风下，双向传音由手机处理，仅用麦克风由电脑处理。": return "Turn off for headphones. Standard mic uses the phone in duplex mode and the PC in mic-only mode.";
                 case "完成": return "Done";
                 case "更改即时生效": return "Changes apply immediately";
                 case "回声消除不可用，请检查电脑播放设备。": return "Echo cancellation unavailable. Check the playback device.";

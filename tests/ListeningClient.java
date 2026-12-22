@@ -13,6 +13,8 @@ public final class ListeningClient {
                 if (pairs.incrementAndGet()!=1) throw new AssertionError("Unnecessary reapproval");
                 System.out.println(code);
             }
+            private volatile boolean echoWanted;
+            public void echo(boolean enabled) { echoWanted=enabled; }
             public void play(byte[] pcm) {
                 double x=0,y=0;
                 int peak=0;
@@ -34,7 +36,15 @@ public final class ListeningClient {
                 }
                 byte[] frame=new byte[Link.FRAME+1];
                 frame[0]=1;frame[1]=90;frame[2]=5;
+                int echo=Link.ECHO_OFF,starts=0;
                 for (int i=0;i<1100;i++) {
+                    if (echoWanted && echo==Link.ECHO_OFF) {
+                        echo=(++starts==2)?Link.ECHO_FAILED:Link.ECHO_ON;
+                        output.write(echo);
+                    } else if (!echoWanted && echo!=Link.ECHO_OFF) {
+                        echo=Link.ECHO_OFF;
+                        output.write(echo);
+                    }
                     if (mode==Link.SPEAKER) output.write(2);
                     else output.write(frame);
                     try { Thread.sleep(10); } catch (InterruptedException e) { throw new IOException(e); }

@@ -95,7 +95,8 @@ namespace MicLink
         // Reserve capacity for bursts (e.g. a sleeping Wi-Fi radio). Capacity
         // limits backlog; only the 40 ms lead is added to normal playback.
         const int LeadFrames=4;
-        readonly IntPtr[] pool = new IntPtr[24];
+        // Two back-to-back 120 ms batches plus the lead and WinMM completion lag.
+        readonly IntPtr[] pool = new IntPtr[32];
         bool primed;
         IntPtr handle;
         int index;

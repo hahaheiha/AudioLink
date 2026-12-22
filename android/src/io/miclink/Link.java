@@ -19,6 +19,7 @@ final class Link {
     interface Listener {
         void pairing(String code);
         void ready(OutputStream out) throws IOException;
+        default void echo(boolean enabled) {}
         default void play(byte[] pcm) throws IOException { throw new End("未启用扬声器"); }
     }
 
@@ -35,7 +36,10 @@ final class Link {
     // The suffix is ignored by legacy receivers. Only a negotiated READY_PROFILE
     // reply allows the extra byte before the first microphone frame.
     private static final String PROFILE_V1="\0\1";
-    private static final int READY_PROFILE=7;
+    // Keep the profile suffix last so a 1.3–1.5 receiver can still read it.
+    private static final String DUPLEX_V2="\0\2"+PROFILE_V1;
+    private static final int READY_PROFILE=7, READY_ECHO=8;
+    static final int ECHO_OFF=8, ECHO_ON=9, ECHO_FAILED=10;
     private boolean sendProfile;
     void reportProfile(OutputStream stream,boolean voice,boolean requested) throws IOException {
         if (sendProfile) stream.write(voice?1:requested?2:0);
@@ -99,7 +103,7 @@ final class Link {
                 throw new End("电脑身份已变化，请重新配对");
             OutputStream output = tls.getOutputStream();
             InputStream input = tls.getInputStream();
-            String suffix=(mode&MIC)!=0?PROFILE_V1:"";
+            String suffix=mode==BOTH?DUPLEX_V2:(mode&MIC)!=0?PROFILE_V1:"";
             byte[] label = (model+suffix).getBytes(UTF_8);
             if (model.isEmpty() || label.length > 128) label = ("Android"+suffix).getBytes(UTF_8);
             ByteArrayOutputStream hello = new ByteArrayOutputStream();
@@ -126,7 +130,8 @@ final class Link {
                 try { reply = control(input); }
                 catch (SocketTimeoutException expired) { throw new End("电脑确认超时"); }
             }
-            sendProfile = reply == READY_PROFILE && (mode&MIC)!=0;
+            final boolean echoControl = reply == READY_ECHO && mode == BOTH;
+            sendProfile = echoControl || (reply == READY_PROFILE && (mode&MIC)!=0);
             if ((!sendProfile && reply != 2) || pinned == null) throw new End("请在电脑上重新配对");
             if (stopped) throw new End("已停止");
             tls.setSoTimeout(4500);
@@ -139,6 +144,10 @@ final class Link {
                     while (!stopped && active==raw) {
                         int type=control(down);
                         if (type==2) continue;
+                        if (echoControl && (type==ECHO_ON || type==ECHO_OFF)) {
+                            if (!stopped && active==raw) listener.echo(type==ECHO_ON);
+                            continue;
+                        }
                         if (type!=5 || (mode&SPEAKER)==0) throw new End("音频协议不匹配");
                         down.readFully(pcm);
                         if (!stopped && active==raw) listener.play(pcm);

@@ -210,7 +210,7 @@ public final class MainActivity extends Activity {
         voiceHint.setVisibility(voice.getVisibility());
         modeHint.setText(mode==Link.MIC?Lang.t("手机收音，发送给电脑上的语音应用。"):
             mode==Link.SPEAKER?Lang.t("在手机上听电脑声音，无需麦克风权限。音量用手机媒体音量键调节。"):
-            Lang.t("同时发送麦克风和播放电脑声音。请给手机接上耳机，避免回声。"));
+            Lang.t("外放时可在电脑端开启回声消除。戴耳机时建议关闭。"));
         meters(mode);
     }
     private void meters(int selected) {

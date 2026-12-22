@@ -4,14 +4,16 @@ import android.media.*;
 import android.os.Process;
 
 /** One playback session per connection. The network thread must never block on a full mixer. */
-final class Playback implements AutoCloseable {
+final class Playback implements AutoCloseable,PhoneEcho.Head {
     private final AudioManager manager;
     private AudioFocusRequest focus;
     private AudioTrack track;
     private volatile boolean focused=true;
     private boolean closed;
 
-    Playback(AudioManager manager) { this.manager=manager; }
+    private final PhoneEcho echo;
+    Playback(AudioManager manager,PhoneEcho echo) { this.manager=manager; this.echo=echo; }
+    @Override public synchronized int playbackHead() { return track.getPlaybackHeadPosition(); }
 
     synchronized void start() throws Link.End {
         if (closed) throw new Link.End("播放已结束");
@@ -41,8 +43,9 @@ final class Playback implements AutoCloseable {
             scheduled=true;
         }
         if (muted || !focused) java.util.Arrays.fill(pcm,(byte)0);
-        if (track.write(pcm,0,pcm.length,AudioTrack.WRITE_NON_BLOCKING)<0)
-            throw new Link.End("播放已中断，请重新连接");
+        int count=track.write(pcm,0,pcm.length,AudioTrack.WRITE_NON_BLOCKING);
+        if (count<0) throw new Link.End("播放已中断，请重新连接");
+        if (echo!=null && count>0) echo.accepted(pcm,count);
     }
 
     @Override public synchronized void close() {

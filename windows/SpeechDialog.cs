@@ -24,7 +24,7 @@ namespace MicLink
             StartPosition=FormStartPosition.CenterParent;
             ShowInTaskbar=MinimizeBox=false;
             ForeColor=Color.FromArgb(20,36,58);
-            master=Toggle("启用电脑端语音增强",20,options.Enabled,19);
+            master=Toggle("启用语音增强",20,options.Enabled,19);
             Note("推荐手机使用普通麦克风，避免重复处理。",54,38);
             noise=Toggle("降噪",104,options.Noise,16);
             low=Strength("低",52,97,options.Level==0);
@@ -34,7 +34,7 @@ namespace MicLink
             gain=Toggle("自动增益",232,options.Gain,16);
             Note("自动平衡说话音量，限制过大的声音。",263,36);
             echo=Toggle("回声消除",306,options.Echo,16);
-            Note("戴耳机时建议关闭。开启后使用所选电脑播放设备的声音作为本地参考。",338,48);
+            Note("戴耳机时建议关闭。普通麦克风下，双向传音由手机处理，仅用麦克风由电脑处理。",338,48);
             notice=Note("",385,42);
             var done=new Button {Text="完成",Bounds=new Rectangle(342,436,108,39),Font=Face(15,true),
                 FlatStyle=FlatStyle.Flat,DialogResult=DialogResult.OK,Cursor=Cursors.Hand,
@@ -104,11 +104,15 @@ namespace MicLink
         void UpdateNotice()
         {
             string warning=server.SpeechWarning;
-            if(master.Checked && echo.Checked && !SpeechOptions.CanReference(server.Output,server.Source))
+            string route=server.EchoNotice;
+            if(master.Checked && echo.Checked && server.Streaming && server.HasMic &&
+                !server.PhoneControl && !server.SystemVoice && !SpeechOptions.CanReference(server.Output,server.Source))
                 warning="回声消除不可用，请检查电脑播放设备。";
             notice.ForeColor=warning==""?Blue:Color.FromArgb(170,76,20);
             notice.Text=!master.Checked?"":warning!=""?Lang.T(warning):
-                echo.Checked?Lang.T("参考设备 · ")+server.Source:Lang.T("仅处理手机麦克风");
+                !echo.Checked?Lang.T("仅处理手机麦克风"):
+                route!=""?Lang.T(route):!server.Streaming?Lang.T("连接后自动选择回声消除位置。"):
+                Lang.T("参考设备 · ")+server.Source;
         }
         protected override void Dispose(bool disposing)
         {

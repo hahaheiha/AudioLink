@@ -1,0 +1,61 @@
+AudioLink 1.6.0  |  Wireless audio for Android and Windows
+
+Getting started
+Update both the Windows EXE and Android APK to 1.6.0 for phone echo cancellation.
+Use Windows 10 or 11 with .NET Framework 4.8 and Android 8.0 or later.
+Quit the old Windows app from its tray icon. Open AudioLink.exe and install AudioLink.apk on the phone.
+Use the top-right language control on each device to choose System, 简体中文 or English.
+The system setting uses Simplified Chinese for Chinese locales and English for other locales.
+
+Pairing
+Connect both devices to the same trusted local network. A wired PC is fine.
+Choose Mic, Speaker or Both on your phone and tap the PC. Compare the six digits on both screens.
+Review the devices and audio directions on the PC, then click Allow connection.
+Disconnect before switching audio routes or changing the phone's role.
+
+1  Phone as speaker
+Select the device that is playing your PC audio under PC playback device → Phone speaker.
+Choose Speaker on Android. No microphone permission or virtual cable is needed.
+Use the phone's media volume buttons. Mute PC audio is enabled by default for physical outputs.
+Uncheck it to hear sound on both devices or if muting your PC also silences the phone.
+Keep Restore volume and mute state checked to restore PC sound after disconnecting.
+Sharing sends the selected device's mix, including notifications. Protected or exclusive audio may be unavailable.
+
+2  Phone as microphone
+For calls or games, install VB-CABLE from https://vb-audio.com/Cable/ and restart Windows.
+Select CABLE Input under Phone mic → PC output. Select CABLE Output as the microphone in your calling app.
+For direct monitoring select headphones instead. Keep the volume low to prevent feedback.
+Standard mic is the default. Previous manual choices are kept. Try Standard mic first for game chat.
+Voice call requests noise suppression, echo cancellation and automatic gain control when supported.
+If the call audio source fails, AudioLink tries the standard mic. Both apps show the active mode.
+
+Voice enhancement
+Click Voice FX next to Phone mic → PC output. The master switch starts off. Changes apply live and are saved on this PC.
+Start with Standard mic on the phone. Stacking Voice call and PC processing can suppress soft speech.
+The initial preset uses Medium noise suppression and automatic gain. Echo cancellation starts off.
+Each strength adapts to the noise background. Try Low to preserve soft speech or High for persistent fan noise.
+Turn echo cancellation off with headphones. With Standard mic, enable Echo cancellation on Windows to select the processing location automatically. Noise suppression and gain stay on the PC.
+In Both mode, send game and team chat audio to the selected playback device. Use Mute PC audio to avoid a second speaker. The phone uses the audio accepted by its player to cancel echo before uploading the mic signal. Check for confirmation in Voice FX.
+In mic-only mode, select the PC speakers before connecting. Windows uses their local mix and sends no playback audio to the phone. Speaker-only mode needs no echo processing.
+Voice call mode leaves echo control to Android, independent of the app switch. Older Standard mic clients keep PC processing. Phone echo cancellation requires ARM64 or x86-64 with compatible native libraries. If loading fails, an alert appears and audio continues without echo cancellation.
+Only the phone-to-PC microphone path is processed. Turn off the master switch to compare the original sound.
+
+3  Two-way audio
+Choose Both. Use CABLE Input for the mic route and the actual PC speakers or headphones as the playback source.
+Do not use CABLE Input and CABLE In 16ch as two separate cables. Use headphones on your phone to reduce echo.
+Each direction has its own mute control. Disconnect to end capture and playback.
+
+Background use
+Start streaming before locking the phone. Allow notifications and unrestricted background battery use.
+On Windows, choose Minimize to tray to keep streaming when you close the window.
+Change the saved behavior from the tray menu under When closing the window.
+On disconnect, Windows shows the session duration and local end time. The app keeps no connection history.
+A brief interruption triggers reconnection attempts. A new session starts a new timer.
+
+Troubleshooting
+During mic streaming, Max gap is the longest interval between complete mic frames received by the PC this session. Output drops counts frames discarded when the Windows playback queue was full. The counters reset on reconnect. A zero count does not rule out gaps before capture or in the voice app.
+Compare screen-on and locked audio using the same mode. Record CABLE Output locally and compare with the voice app.
+If discovery fails, enter the PC's local IPv4 address manually. Check that your private network allows
+TCP and UDP 43961 on the PC and UDP 43962 on the phone. Do not expose these ports to the Internet.
+If the PC meter is moving but the phone is silent, check media volume, Bluetooth output and playback mute.
+If a driver or audio device changes, disconnect, click Refresh on the PC and pair again.

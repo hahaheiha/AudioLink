@@ -1,6 +1,6 @@
 # AudioLink
 
-[简体中文](README.md) · [Latest release](https://github.com/hahaheiha/AudioLink/releases/latest) · [User guide](dist/1.5.0/Guide.txt)
+[简体中文](README.md) · [Latest release](https://github.com/hahaheiha/AudioLink/releases/latest) · [User guide](dist/1.6.0/Guide.txt)
 
 Stream audio between an Android phone and a Windows PC on the same local network. Use the phone as a microphone, a speaker, or both at once. No account or cloud service is required.
 
@@ -25,7 +25,7 @@ Standard mic is the default. An explicit selection is remembered across updates.
 
 During mic streaming, Max gap is the longest interval between complete mic frames received by the PC this session. Output drops counts frames discarded when the Windows playback queue was full. The counters reset on reconnect. A zero count does not rule out gaps before capture or in the voice app.
 
-## Windows voice enhancement
+## Voice enhancement
 
 Click Voice FX next to Phone mic → PC output. The master switch starts off. Changes apply live and are saved on this PC.
 
@@ -35,11 +35,13 @@ The initial preset uses Medium noise suppression and automatic gain. Echo cancel
 
 Each strength adapts to the noise background. Try Low to preserve soft speech or High for persistent fan noise.
 
-Turn echo cancellation off with headphones. For speaker echo, select the actual speakers under PC playback device before connecting.
+Turn echo cancellation off with headphones. With Standard mic, enable Echo cancellation on Windows to select the processing location automatically. Noise suppression and gain stay on the PC.
 
-When enabled, the PC uses the selected playback mix as a local reference during mic streaming. Mic-only mode never sends PC audio to the phone.
+In Both mode, send game and team chat audio to the selected playback device. Use Mute PC audio to avoid a second speaker. The phone uses the audio accepted by its player to cancel echo before uploading the mic signal. Check for confirmation in Voice FX.
 
-Use a physical device distinct from the mic output. If unavailable, AudioLink warns you and keeps the other selected effects.
+In mic-only mode, select the PC speakers before connecting. Windows uses their local mix and sends no playback audio to the phone. Speaker-only mode needs no echo processing.
+
+Voice call mode leaves echo control to Android, independent of the app switch. Older Standard mic clients keep PC processing. Phone echo cancellation requires ARM64 or x86-64 with compatible native libraries. If loading fails, an alert appears and audio continues without echo cancellation.
 
 Only the phone-to-PC microphone path is processed. Turn off the master switch to compare the original sound.
 
@@ -58,7 +60,9 @@ Use a trusted LAN. Discovery broadcasts device names in plain text over UDP (PC 
 
 The first Windows build or test fetches [SoundFlow.Extensions.WebRtc.Apm 1.4.2](https://www.nuget.org/packages/SoundFlow.Extensions.WebRtc.Apm/1.4.2) and checks its SHA-256. The EXE embeds only the Windows x86/x64 native APM libraries and [notices](THIRD-PARTY-NOTICES.txt). When enabled, the matching native module is extracted and verified under `%LOCALAPPDATA%\AudioLink\apm`. Processing is local and requires no .NET 8 runtime.
 
-Use PowerShell on Windows with JDK 17, Android SDK Platform 35 and Build Tools 35.0.0. Set `ANDROID_HOME` and `JAVA_HOME` to your local installations.
+Use PowerShell on Windows with JDK 17, Android SDK Platform 35 and Build Tools 35.0.0. Extract [Zig 0.13.0 Windows x64](https://ziglang.org/download/0.13.0/zig-windows-x86_64-0.13.0.zip) under `.tools/zig-windows-x86_64-0.13.0/` (archive SHA-256 `d859994725ef9402381e557c60bb57497215682e355204d754ee3df75ee3c158`). The APK build cross-compiles the JNI bridge, uses the Android libraries from the same WebRTC package, and takes only the Android NDK libc++ runtime from a hash-checked fbjni 0.7.0 archive on Maven Central. Libraries and notices ship in the signed APK. No runtime downloads are needed.
+
+Set `ANDROID_HOME` and `JAVA_HOME` to your local installations.
 
 ```powershell
 .\build.ps1 -AndroidJar "$env:ANDROID_HOME\platforms\android-35\android.jar" -BuildTools "$env:ANDROID_HOME\build-tools\35.0.0" -Jdk "$env:JAVA_HOME"
@@ -66,6 +70,8 @@ Use PowerShell on Windows with JDK 17, Android SDK Platform 35 and Build Tools 3
 .\build.ps1 -WindowsOnly
 # Run with VB-CABLE idle and another playback device available
 .\tests\test.ps1
+# Synthetic phone Java/JNI test on x64 Windows
+.\tests\phone-echo.ps1
 .\tests\ui.ps1
 ```
 

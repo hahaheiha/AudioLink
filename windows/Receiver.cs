@@ -84,6 +84,21 @@ namespace MicLink
         public volatile int Level, Frames, Drops, MaxGapMs;
         public volatile SpeechOptions Enhancement=SpeechOptions.Default;
         public volatile string SpeechWarning="";
+        // Only a duplex peer which advertised V2 may receive control bytes.
+        const byte ReadyEcho=8,EchoOff=8,EchoOn=9,EchoFailed=10;
+        public volatile bool PhoneControl,PhoneActive,PhoneFailed,SystemVoice;
+        public string EchoNotice
+        {
+            get
+            {
+                if(!Streaming) return "";
+                if(!HasMic) return "仅扬声器模式无需回声消除。";
+                if(SystemVoice) return "通话语音由手机系统管理回声消除。";
+                if(PhoneControl) return PhoneFailed?"手机回声消除不可用，未消除回声。":
+                    PhoneActive?"手机正在消除回声":"正在等待手机启用回声消除…";
+                return Mode==Duplex?"旧版手机由电脑消除回声，建议更新手机端。":"";
+            }
+        }
         public volatile Endpoint Output;
         public bool Discoverable { get {return discovery!=null;} }
         public bool CanResume { get {lock(gate) return trusted!=null && expires>DateTime.UtcNow;} }
@@ -383,9 +398,12 @@ namespace MicLink
                             // Older peers use the original ready message and send PCM directly.
                             if(HasMic && length>=2 && name[length-2]==0 && name[length-1]==1)
                             {
-                                ssl.WriteByte(7);
+                                bool v2=mode==Duplex && length>=4 && name[length-4]==0 && name[length-3]==2;
+                                ssl.WriteByte(v2?ReadyEcho:(byte)7);
                                 int profile=ssl.ReadByte();
                                 if(profile<0 || profile>2) return;
+                                SystemVoice=profile==1;
+                                PhoneControl=v2 && !SystemVoice;
                                 MicProfile=profile==1?"通话语音":profile==2?"普通麦克风（通话音源不可用）":"普通麦克风";
                             }
                             else ssl.WriteByte(2);
@@ -421,6 +439,7 @@ namespace MicLink
                     else trusted=null;
                     EndLocalMute(RestoreLocal);
                     SpeechWarning="";
+                    PhoneControl=PhoneActive=PhoneFailed=SystemVoice=false;
                     Streaming=false;Level=SpeakerLevel=0;MicProfile="";Peer="";Code="";pending=current=null;
                     if(notice!=null) disconnected.Enqueue(notice);
                 }
@@ -436,7 +455,7 @@ namespace MicLink
             var frame=new byte[WaveSink.FrameBytes];
             var arrival=System.Diagnostics.Stopwatch.StartNew();
             long previous=-1;
-            using(var speech=sink==null?null:new Speech(approvedOutput,approvedSource))
+            using(var speech=sink==null?null:new Speech(approvedOutput,approvedSource,!PhoneControl && !SystemVoice))
             while(!closing)
             {
                 int type=ssl.ReadByte();
@@ -446,6 +465,12 @@ namespace MicLink
                     return;
                 }
                 if(type==2 && sink==null) continue;
+                if(PhoneControl && (type==EchoOn || type==EchoOff || type==EchoFailed))
+                {
+                    PhoneActive=type==EchoOn;
+                    PhoneFailed=type==EchoFailed;
+                    continue;
+                }
                 if(type!=1 || sink==null) return;
                 ReadAll(ssl,frame);
                 // Time fully received mic frames. Do not include pairing or capture startup.
@@ -461,7 +486,9 @@ namespace MicLink
                 }
                 Level=peak;
                 speech.Process(frame,Enhancement,Muted);
-                SpeechWarning=speech.Warning;
+                var fx=Enhancement;
+                SpeechWarning=speech.Warning!=""?speech.Warning:
+                    fx.Enabled && fx.Echo && PhoneFailed?"手机回声消除不可用，未消除回声。":"";
                 if(!sink.Write(frame)) Drops++;
                 if(++Frames%25==0 && sendAcks) ssl.WriteByte(2);
             }
@@ -483,8 +510,17 @@ namespace MicLink
             };
             try
             {
+                bool requested=false;
                 while(!reader.IsCompleted && Authorized(token))
                 {
+                    // The downlink writer also handles changes during playback silence.
+                    var fx=Enhancement;
+                    bool want=PhoneControl && fx.Enabled && fx.Echo;
+                    if(requested!=want)
+                    {
+                        ssl.WriteByte(want?EchoOn:EchoOff);
+                        requested=want;
+                    }
                     if(!capture.Pump(send)) Thread.Sleep(3);
                     if(clock.ElapsedMilliseconds>200)
                     {

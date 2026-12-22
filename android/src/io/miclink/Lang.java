@@ -40,7 +40,7 @@ final class Lang {
             case "当前模式 · 普通麦克风\n沿用手机默认录音处理，建议游戏语音使用。": return "Mode · Standard mic\nUses the phone's default processing. Recommended for in-game chat.";
             case "手机收音，发送给电脑上的语音应用。": return "Send your phone's microphone audio to voice apps on your PC.";
             case "在手机上听电脑声音，无需麦克风权限。音量用手机媒体音量键调节。": return "Listen to PC audio on your phone. Use the media volume buttons. No microphone permission needed.";
-            case "同时发送麦克风和播放电脑声音。请给手机接上耳机，避免回声。": return "Send mic audio and listen to PC audio at the same time. Use headphones to avoid feedback.";
+            case "外放时可在电脑端开启回声消除。戴耳机时建议关闭。": return "For speaker playback, enable echo cancellation on the PC. Turn it off with headphones.";
             case "单声道": return "Mono";
             case "立体声": return "Stereo";
             case "单声道录音 + 立体声播放": return "Mono mic + stereo playback";
@@ -76,6 +76,8 @@ final class Lang {
             case "录音中断": return "Recording interrupted";
             case "麦克风不可用，请检查权限或其他录音应用": return "Mic unavailable. Check permissions and other recording apps.";
             case "降噪": return "Noise suppression";
+            case "  ·  手机回声消除": return "  ·  Phone echo cancellation";
+            case "  ·  回声消除不可用": return "  ·  Echo cancellation unavailable";
             case "回声消除": return "Echo cancellation";
             case "自动增益": return "Auto gain";
             case "普通麦克风（通话音源不可用）": return "Standard mic (voice call unavailable)";

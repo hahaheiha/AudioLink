@@ -11,7 +11,7 @@ function Invoke-Checked {
     & $Tool @Arguments
     if ($LASTEXITCODE -ne 0) { throw "$Tool failed ($LASTEXITCODE)" }
 }
-$dist="dist\1.5.0"
+$dist="dist\1.6.0"
 New-Item -ItemType Directory -Force build,$dist | Out-Null
 Add-Type -AssemblyName System.Drawing
 $bitmap=[Drawing.Bitmap]::new(64,64)
@@ -46,6 +46,7 @@ if (!(Test-Path "$Jdk\bin\javac.exe")) { throw "Supply -Jdk with your JDK 17 pat
 if (!(Test-Path $AndroidJar) -or !(Test-Path "$BuildTools\aapt2.exe")) { throw "Supply -AndroidJar and -BuildTools for Android SDK 35" }
 $work="build\apk-"+[guid]::NewGuid().ToString("N")
 New-Item -ItemType Directory -Force "$work\gen","$work\classes","$work\dex" | Out-Null
+& .\android-echo.ps1 -Work $work -Jdk $Jdk
 Invoke-Checked "$BuildTools\aapt2.exe" @("compile","--dir","android\res","-o","$work\res.zip")
 Invoke-Checked "$BuildTools\aapt2.exe" @("link","-I",$AndroidJar,"--manifest","android\AndroidManifest.xml",
     "--java","$work\gen","-o","$work\unsigned.apk","$work\res.zip")
@@ -56,7 +57,15 @@ Invoke-Checked "$Jdk\bin\java.exe" @("-cp","$BuildTools\lib\d8.jar","com.android
     "--release","--lib",$AndroidJar,"--min-api","26","--output","$work\dex","$work\source.jar")
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive=[IO.Compression.ZipFile]::Open("$PSScriptRoot\$work\unsigned.apk","Update")
-try { [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,"$PSScriptRoot\$work\dex\classes.dex","classes.dex") | Out-Null }
+try {
+    [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,"$PSScriptRoot\$work\dex\classes.dex","classes.dex") | Out-Null
+    # Windows aapt2 can preserve backslashes in nested assets. Android needs /.
+    $root=(Get-Item "$work\assets").FullName
+    foreach ($asset in Get-ChildItem -LiteralPath $root -File -Recurse) {
+        $entry="assets/"+$asset.FullName.Substring($root.Length+1).Replace('\','/')
+        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,$asset.FullName,$entry) | Out-Null
+    }
+}
 finally { $archive.Dispose() }
 Invoke-Checked "$BuildTools\zipalign.exe" @("-f","4","$work\unsigned.apk","$work\aligned.apk")
 New-Item -ItemType Directory -Force .tools | Out-Null
@@ -73,4 +82,13 @@ Invoke-Checked "$Jdk\bin\java.exe" @("-jar","$BuildTools\lib\apksigner.jar","sig
     "file:$secret","--v4-signing-enabled","false","--out","$dist\AudioLink.apk","$work\aligned.apk")
 Invoke-Checked "$Jdk\bin\java.exe" @("-jar","$BuildTools\lib\apksigner.jar","verify","--verbose","$dist\AudioLink.apk")
 Invoke-Checked "$BuildTools\zipalign.exe" @("-c","4","$dist\AudioLink.apk")
+$signed=[IO.Compression.ZipFile]::OpenRead((Get-Item "$dist\AudioLink.apk").FullName)
+try {
+    foreach ($abi in 'arm64-v8a','x86_64') {
+        foreach ($lib in 'libphoneecho','libwebrtc-audio-processing-2','libc++_shared') {
+            $entry="assets/echo/$abi/$lib.so"
+            if ($signed.GetEntry($entry).Length -le 0) { throw "Missing APK asset $entry" }
+        }
+    }
+} finally { $signed.Dispose() }
 Get-ChildItem $dist | Select-Object Name,Length

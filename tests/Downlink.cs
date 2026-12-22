@@ -42,6 +42,26 @@ namespace MicLink
                                 if(!pc.Streaming) throw new Exception("Idle timeout");
                                 Console.WriteLine("Speaker reconnect + 5.1s idle heartbeats OK");
                             }
+                            if(mode==Receiver.Duplex)
+                            {
+                                var enabled=new SpeechOptions(true,false,1,false,true);
+                                if(!SpinWait.SpinUntil(()=>pc.PhoneControl && pc.Frames>2,2000) || pc.PhoneActive)
+                                    throw new Exception("Expected V2 duplex with echo off");
+                                pc.Enhancement=enabled;
+                                if(!SpinWait.SpinUntil(()=>pc.PhoneActive,2000) || pc.SpeechWarning!="")
+                                    throw new Exception("Phone echo start");
+                                pc.Enhancement=SpeechOptions.Default;
+                                if(!SpinWait.SpinUntil(()=>!pc.PhoneActive,2000)) throw new Exception("Phone echo stop");
+                                pc.Enhancement=enabled;
+                                if(!SpinWait.SpinUntil(()=>pc.PhoneFailed && pc.SpeechWarning!="",2000))
+                                    throw new Exception("Missing phone echo failure");
+                                pc.Enhancement=SpeechOptions.Default;
+                                if(!SpinWait.SpinUntil(()=>!pc.PhoneFailed && pc.SpeechWarning=="",2000))
+                                    throw new Exception("Failed echo state persisted");
+                                pc.Enhancement=enabled;
+                                if(!SpinWait.SpinUntil(()=>pc.PhoneActive,2000)) throw new Exception("Phone echo retry");
+                                Console.WriteLine("Duplex V2 echo control, live on/off, error and recovery OK");
+                            }
                             using(var sink=new WaveSink(cable.Id))
                             {
                                 var frame=new byte[960];

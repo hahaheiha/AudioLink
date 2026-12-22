@@ -21,6 +21,7 @@ public final class MicService extends Service {
     static volatile String title="等待连接", host="", code="";
     private static volatile int retry;
     private static volatile String[] effects;
+    private static volatile int echoStatus=Link.ECHO_OFF;
     static void loadLanguage(Context context) {
         String code=context.getSharedPreferences("interface",MODE_PRIVATE).getString("language",Lang.AUTO);
         Lang.select(code,java.util.Locale.getDefault());
@@ -32,7 +33,8 @@ public final class MicService extends Service {
     static String description() {
         if (!microphone()) return Lang.t("电脑声音  ·  48 kHz 立体声");
         String[] enabled=effects;
-        if (enabled==null) return Lang.t(micProfile);
+        if (enabled==null) return Lang.t(micProfile)+(echoStatus==Link.ECHO_ON?Lang.t("  ·  手机回声消除"):
+                echoStatus==Link.ECHO_FAILED?Lang.t("  ·  回声消除不可用"):"");
         if (enabled.length==0) return Lang.t("通话语音  ·  ")+Lang.t("未检测到已启用的系统音效");
         StringBuilder result=new StringBuilder(Lang.t("通话语音  ·  ")).append(Lang.t("已开启"));
         for (int i=0;i<enabled.length;i++) {
@@ -136,7 +138,9 @@ public final class MicService extends Service {
         boolean connected=false;
         int attempts=0;
         while (!ending) {
-            try (Playback player=speaker()?new Playback(getSystemService(AudioManager.class)):null) {
+            echoStatus=Link.ECHO_OFF;
+            try (PhoneEcho echo=mode==Link.BOTH?new PhoneEcho(()->EchoLibraries.load(getApplicationContext())):null;
+                 Playback player=speaker()?new Playback(getSystemService(AudioManager.class),echo):null) {
                 link.run(host,Build.MODEL,new Link.Listener() {
                     public void pairing(String digits) {
                         code=digits;
@@ -146,7 +150,7 @@ public final class MicService extends Service {
                         code="";
                         if (ending) return;
                         if (player!=null) player.start();
-                        if (microphone()) record(out);
+                        if (microphone()) record(out,player,echo);
                         else {
                             live=true;
                             state(label(mode));
@@ -157,6 +161,9 @@ public final class MicService extends Service {
                             out.write(Link.STOP);
                             out.flush();
                         }
+                    }
+                    public void echo(boolean enabled) {
+                        if (echo!=null && !ending) echo.request(enabled);
                     }
                     public void play(byte[] pcm) throws IOException {
                         if (ending || player==null) return;
@@ -189,7 +196,7 @@ public final class MicService extends Service {
         }
     }
 
-    private void record(OutputStream stream) throws IOException {
+    private void record(OutputStream stream,Playback player,PhoneEcho echo) throws IOException {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
         final int min=AudioRecord.getMinBufferSize(48000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
         if (min<=0) throw new Link.End("设备不支持 48 kHz 录音");
@@ -215,6 +222,13 @@ public final class MicService extends Service {
                 }
                 if (ending) break;
                 boolean silence=muted;
+                if (echo!=null && !capture.voice) {
+                    int status=echo.filter(samples,player,silence);
+                    if (status!=echoStatus) {
+                        stream.write(status);
+                        echoStatus=status;
+                    }
+                }
                 int amplitude=0;
                 for (int i=0;i<samples.length;i++) {
                     int value=silence?0:samples[i];

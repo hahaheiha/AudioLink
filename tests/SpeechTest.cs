@@ -70,6 +70,14 @@ namespace MicLink
                     pipeline.Process(pcm,defaults,false);
                     Expect(Convert.ToBase64String(pcm)==Convert.ToBase64String(raw),"Return to dry PCM");
                 }
+                using(var remote=new Speech(cable,null,false))
+                {
+                    raw.CopyTo(pcm,0);
+                    remote.Process(pcm,new SpeechOptions(true,false,1,false,true),false);
+                    Expect(remote.Warning=="" && Convert.ToBase64String(pcm)==Convert.ToBase64String(raw),"No second AEC on PC");
+                    remote.Process(pcm,new SpeechOptions(true,true,1,true,true),false);
+                    Expect(remote.Warning=="" && Convert.ToBase64String(pcm)!=Convert.ToBase64String(raw),"Keep PC noise and gain");
+                }
                 double low=Measure(0,false,false),mid=Measure(1,false,false),high=Measure(2,false,false);
                 double agc=Measure(-1,true,false),aec=Measure(-1,false,true);
                 Console.WriteLine("Noise {0:F1}/{1:F1}/{2:F1} dB; AGC {3:F1} dB; simulated echo {4:F1} dB",low,mid,high,agc,aec);
