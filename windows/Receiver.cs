@@ -81,7 +81,7 @@ namespace MicLink
         readonly ConcurrentQueue<DisconnectNotice> disconnected=new ConcurrentQueue<DisconnectNotice>();
         public bool TryGetDisconnect(out DisconnectNotice notice) {return disconnected.TryDequeue(out notice);}
         public volatile bool Streaming, Muted=false;
-        public volatile int Level, Frames, Drops;
+        public volatile int Level, Frames, Drops, MaxGapMs;
         public volatile Endpoint Output;
         public bool Discoverable { get {return discovery!=null;} }
         public bool CanResume { get {lock(gate) return trusted!=null && expires>DateTime.UtcNow;} }
@@ -360,7 +360,7 @@ namespace MicLink
                         using(var capture=HasSpeaker?new LoopbackSource(approvedSource):null)
                         using(var sink=HasMic?new WaveSink(target.Id):null)
                         {
-                            Frames=Drops=SpeakerFrames=0;
+                            Frames=Drops=MaxGapMs=SpeakerFrames=0;
                             lock(gate)
                             {
                                 if(closing || trusted!=token) {ssl.WriteByte(3);return;}
@@ -431,6 +431,8 @@ namespace MicLink
         void Receive(SslStream ssl,string token,WaveSink sink,bool sendAcks)
         {
             var frame=new byte[WaveSink.FrameBytes];
+            var arrival=System.Diagnostics.Stopwatch.StartNew();
+            long previous=-1;
             while(!closing)
             {
                 int type=ssl.ReadByte();
@@ -442,6 +444,10 @@ namespace MicLink
                 if(type==2 && sink==null) continue;
                 if(type!=1 || sink==null) return;
                 ReadAll(ssl,frame);
+                // Time fully received mic frames. Do not include pairing or capture startup.
+                long now=arrival.ElapsedMilliseconds;
+                if(previous>=0 && now-previous>MaxGapMs) MaxGapMs=(int)(now-previous);
+                previous=now;
                 if(!Authorized(token)) {if(sendAcks) ssl.WriteByte(3);return;}
                 int peak=0;
                 for(int k=0;k<frame.Length;k+=2)

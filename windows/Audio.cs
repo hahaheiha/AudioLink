@@ -92,7 +92,11 @@ namespace MicLink
 
         static readonly int Size = Marshal.SizeOf(typeof(Header));
         static readonly int Flags = Marshal.OffsetOf(typeof(Header),"flags").ToInt32();
-        readonly IntPtr[] pool = new IntPtr[8];
+        // Reserve capacity for bursts (e.g. a sleeping Wi-Fi radio). Capacity
+        // limits backlog; only the 40 ms lead is added to normal playback.
+        const int LeadFrames=4;
+        readonly IntPtr[] pool = new IntPtr[24];
+        bool primed;
         IntPtr handle;
         int index;
 
@@ -116,6 +120,18 @@ namespace MicLink
             catch { Dispose(); throw; }
         }
         public bool Write(byte[] frame)
+        {
+            // Start with a short silence cushion, so the first real frame is
+            // queued even when the network delivers multiple frames at once.
+            if(!primed)
+            {
+                var silence=new byte[FrameBytes];
+                for(int i=0;i<LeadFrames;i++) Submit(silence);
+                primed=true;
+            }
+            return Submit(frame);
+        }
+        bool Submit(byte[] frame)
         {
             IntPtr p=pool[index];
             if ((Marshal.ReadInt32(p,Flags)&16)!=0) return false;

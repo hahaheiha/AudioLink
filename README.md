@@ -1,6 +1,6 @@
 # AudioLink
 
-[English](README.en.md) · [下载最新版](https://github.com/hahaheiha/AudioLink/releases/latest) · [使用说明](dist/1.4.0/使用说明.txt)
+[English](README.en.md) · [下载最新版](https://github.com/hahaheiha/AudioLink/releases/latest) · [使用说明](dist/1.4.1/使用说明.txt)
 
 把安卓手机当作 Windows 电脑的无线麦克风、扬声器，或同时使用两者。音频在局域网内传输，无需注册账号。
 
@@ -45,7 +45,9 @@ Windows 界面使用 PerMonitorV2，在每个显示器上按实际 DPI 绘制文
 
 电脑端运行时，每次已建立的连接断开都会发出一次系统托盘通知，包括主动停止和断网。通知显示本次连接时长和电脑检测到断开的本地日期、时间，精确到秒。主窗口同步提示 8 秒。时长从串流建立时算起，自动重连后重新计时。应用不保存连接历史。Windows 通知设置可能影响横幅显示。配对被拒绝或超时不会触发通知。
 
-Android 在麦克风和双向模式下默认开启「通话语音」，保留之前手动选择的设置。连接前可关闭此开关以使用普通麦克风。开启后使用 [VOICE_COMMUNICATION](https://developer.android.com/reference/android/media/MediaRecorder.AudioSource#VOICE_COMMUNICATION) 录音，并在当前录音会话请求 [降噪](https://developer.android.com/reference/android/media/audiofx/NoiseSuppressor)、回声消除和自动增益。手机只展示系统报告已启用的效果。通话音源启动失败时尝试普通麦克风。传音时，手机界面、手机通知和电脑状态栏显示实际使用的录音模式。手机端的回声消除能力取决于音频路由，无法保证消除电脑扬声器的回声。
+Android 在麦克风和双向模式下默认使用普通麦克风，保留之前手动选择的设置。游戏语音建议先用普通麦克风。连接前可选「通话语音」。开启后使用 [VOICE_COMMUNICATION](https://developer.android.com/reference/android/media/MediaRecorder.AudioSource#VOICE_COMMUNICATION) 录音，并在当前录音会话请求 [降噪](https://developer.android.com/reference/android/media/audiofx/NoiseSuppressor)、回声消除和自动增益。手机只展示系统报告已启用的效果。通话音源启动失败时尝试普通麦克风。传音时，手机界面、手机通知和电脑状态栏显示实际使用的录音模式。手机端的回声消除能力取决于音频路由，无法保证消除电脑扬声器的回声。
+
+麦克风串流时，Windows 显示本次连接收到相邻两帧的最大时间间隔和输出队列满时丢弃的帧数。每帧 10 毫秒，收到的间隔可能因手机调度、网络或电脑负载而变化。输出丢帧只统计电脑播放端，计数为 0 也可能有上游静音或下游语音处理。重新连接后统计清零。
 
 ## 运行环境
 
@@ -87,7 +89,7 @@ Android 在麦克风和双向模式下默认开启「通话语音」，保留之
 .\build.ps1 -WindowsOnly
 # 从 GitHub 克隆后，指定本地 Android SDK 和 JDK 路径，仓库不包含 SDK
 .\build.ps1 -AndroidJar "$env:ANDROID_HOME\platforms\android-35\android.jar" -BuildTools "$env:ANDROID_HOME\build-tools\35.0.0" -Jdk "$env:JAVA_HOME"
-# 使用回环端口 44961。完整测试需要 VB-CABLE 和另一个播放设备。
+# 使用回环端口 44961。包括每 120 毫秒一批的麦克风回环测试。完整测试需要 VB-CABLE 和另一个播放设备。
 # 仅在 VB-CABLE 没有承载其他音频时运行。合成测试音仅发送到虚拟设备，第二个设备只播放静音。
 .\tests\test.ps1
 # 编译后测试中英文切换、托盘、关闭偏好、断开提醒、配对弹窗和四档 DPI，预览图保存在 build

@@ -7,7 +7,10 @@ New-Item -ItemType Directory -Force build\test | Out-Null
 if ($LASTEXITCODE) { throw "javac failed" }
 & "$Jdk\bin\java.exe" -cp build/test io.miclink.LanguageTest
 if ($LASTEXITCODE) { throw "Language test failed" }
-foreach ($test in "Loopback","Interop","Speaker","Downlink") {
+foreach ($test in "MicJitter","Loopback","Interop","Speaker","Downlink") {
+    if (Get-NetTCPConnection -LocalPort 43961 -State Established -ErrorAction SilentlyContinue) {
+        throw "An active AudioLink connection was detected. Disconnect before using VB-CABLE for tests."
+    }
     & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /define:TEST /codepage:65001 "/out:build\$test.exe" windows\Audio.cs windows\LoopbackSource.cs windows\EndpointVolume.cs windows\Receiver.cs windows\Lang.cs "tests\$test.cs"
     if ($LASTEXITCODE) { throw "csc failed" }
     & ".\build\$test.exe" "$Jdk\bin\java.exe"

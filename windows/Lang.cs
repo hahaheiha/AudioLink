@@ -102,7 +102,8 @@ namespace MicLink
                 case "取消重连": return "Cancel reconnect";
                 case "48 kHz    /    16 bit    ·    TLS 加密   ": return "48 kHz    /    16 bit    ·    TLS encrypted   ";
                 case "立体声播放": return "Stereo output";
-                case "麦克风单声道": return "Mono mic";
+                case "最大间隔 ": return "Max gap ";
+                case "输出丢帧 ": return "Output drops ";
                 case "自动发现不可用，请在手机上输入电脑 IP。": return "Discovery unavailable. Enter the PC IP address on your phone.";
                 case "暂未发现手机，请检查两端是否接入同一局域网。": return "No phones found. Connect both devices to the same network.";
                 case "  等 ": return "  ·  ";

@@ -133,7 +133,7 @@ public final class MainActivity extends Activity {
         voice.setText(Lang.t("通话语音"));
         voice.setTextSize(17);voice.setTextColor(INK);
         voice.setTypeface(Typeface.DEFAULT_BOLD);
-        voice.setChecked(getPreferences(MODE_PRIVATE).getBoolean("voice",true));
+        voice.setChecked(getPreferences(MODE_PRIVATE).getBoolean("voice",false));
         idle.addView(voice,-1,dp(48));
         voiceHint=text(idle,"",14,GRAY,false);
         voiceHint.setPadding(0,0,0,dp(14));
@@ -195,7 +195,7 @@ public final class MainActivity extends Activity {
                 android.net.Uri.parse("package:"+getPackageName())));
     }
     private String modeDescription(boolean enabled) {
-        return enabled?Lang.t("当前模式 · 通话语音\n按手机能力启用降噪、回声消除和自动增益。"):Lang.t("当前模式 · 普通麦克风\n沿用手机默认的录音处理。");
+        return enabled?Lang.t("当前模式 · 通话语音\n按手机能力启用降噪、回声消除和自动增益。"):Lang.t("当前模式 · 普通麦克风\n沿用手机默认录音处理，建议游戏语音使用。");
     }
     private void choose(int selected) {
         mode=selected;

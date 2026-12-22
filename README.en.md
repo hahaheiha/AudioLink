@@ -1,6 +1,6 @@
 # AudioLink
 
-[简体中文](README.md) · [Latest release](https://github.com/hahaheiha/AudioLink/releases/latest) · [User guide](dist/1.4.0/Guide.txt)
+[简体中文](README.md) · [Latest release](https://github.com/hahaheiha/AudioLink/releases/latest) · [User guide](dist/1.4.1/Guide.txt)
 
 Stream audio between an Android phone and a Windows PC on the same local network. Use the phone as a microphone, a speaker, or both at once. No account or cloud service is required.
 
@@ -21,7 +21,9 @@ Stream audio between an Android phone and a Windows PC on the same local network
 
 For a selectable microphone, install [VB-CABLE](https://vb-audio.com/Cable/) separately and restart Windows. Choose **CABLE Input** in AudioLink and **CABLE Output** as the microphone in the voice app. For a quick test, listen directly through headphones. Speaker mode works without a virtual driver.
 
-Voice call mode requests the phone's built-in voice processing by default. Both apps show the active mode. For two-way audio, use headphones to reduce feedback. The two inputs of the same virtual cable cannot act as independent routes.
+Standard mic is the default. An explicit selection is remembered across updates. Voice call mode is optional and requests the phone's built-in voice processing. Both apps show the active mode. For two-way audio, use headphones to reduce feedback. The two inputs of the same virtual cable cannot act as independent routes.
+
+During mic streaming, Max gap is the longest interval between complete mic frames received by the PC this session. Output drops counts frames discarded when the Windows playback queue was full. The counters reset on reconnect. A zero count does not rule out gaps before capture or in the voice app.
 
 ## Playback and background use
 

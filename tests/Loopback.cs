@@ -63,6 +63,7 @@ namespace MicLink
                             pc.Allow(code);ssl.WriteByte(1);reply=ssl.ReadByte();
                         }
                         Expect(reply==2,"Cannot start "+pc.Error);
+                        Expect(pc.MaxGapMs==0 && pc.Drops==0,"Fresh session counters");
                         var frame=new byte[961];
                         frame[0]=1;
                         for(int k=0;k<480;k++)
@@ -74,10 +75,13 @@ namespace MicLink
                         {
                             ssl.Write(frame,0,frame.Length);
                             if(j%25==0) Expect(ssl.ReadByte()==2,"Missing heartbeat");
-                            Thread.Sleep(10);
+                            // On reconnect simulate delivery in ten-frame batches.
+                            if(pass!=1) Thread.Sleep(10);
+                            else if(j%10==0) Thread.Sleep(100);
                         }
                         Expect(pc.Level==1500 && pc.Frames==100,"PCM integrity");
-                        Console.WriteLine("Stream pass "+pass+" OK, drops "+pc.Drops);
+                        if(pass==1) Expect(pc.MaxGapMs>=80 && pc.Drops==0,"Burst delivery");
+                        Console.WriteLine("Stream pass "+pass+" OK, drops "+pc.Drops+", max gap "+pc.MaxGapMs+" ms");
                         beforeEnd=DateTime.Now;
                         beforeDuration=pc.Elapsed;
                         if(pass==1)

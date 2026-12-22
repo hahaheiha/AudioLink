@@ -103,7 +103,7 @@ public final class MicService extends Service {
             mode=intent.getIntExtra("mode",Link.MIC);
             link=new Link(mode);
             running=true;
-            preferVoice=intent.getBooleanExtra("voice",true);
+            preferVoice=intent.getBooleanExtra("voice",false);
             host=intent.getStringExtra("address");
             title="正在连接";
             muted=silenced=false;
@@ -193,7 +193,9 @@ public final class MicService extends Service {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
         final int min=AudioRecord.getMinBufferSize(48000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
         if (min<=0) throw new Link.End("设备不支持 48 kHz 录音");
-        try (Capture capture=Capture.open(preferVoice,Math.max(min*2,Link.FRAME*6))) {
+        // Leave room for a short blocked socket write without losing captured samples.
+        // Each blocking read still requests just one 10 ms frame.
+        try (Capture capture=Capture.open(preferVoice,Math.max(min*2,Link.FRAME*24))) {
             AudioRecord recorder=capture.recorder;
             if (ending) return;
             micProfile=capture.profile(preferVoice);

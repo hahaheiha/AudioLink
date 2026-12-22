@@ -37,7 +37,7 @@ final class Lang {
             case "请允许后台运行，并将 AudioLink 的电池用量设为「无限制」。接通后即可锁屏，通知栏可静音或停止。": return "Allow background activity and set battery use to Unrestricted for AudioLink. Lock the screen after connecting. Use the notification to mute or stop.";
             case "打开电池设置": return "Open battery settings";
             case "当前模式 · 通话语音\n按手机能力启用降噪、回声消除和自动增益。": return "Mode · Voice call\nUses noise suppression, echo cancellation and automatic gain control when supported.";
-            case "当前模式 · 普通麦克风\n沿用手机默认的录音处理。": return "Mode · Standard mic\nUses the phone's default audio processing.";
+            case "当前模式 · 普通麦克风\n沿用手机默认录音处理，建议游戏语音使用。": return "Mode · Standard mic\nUses the phone's default processing. Recommended for in-game chat.";
             case "手机收音，发送给电脑上的语音应用。": return "Send your phone's microphone audio to voice apps on your PC.";
             case "在手机上听电脑声音，无需麦克风权限。音量用手机媒体音量键调节。": return "Listen to PC audio on your phone. Use the media volume buttons. No microphone permission needed.";
             case "同时发送麦克风和播放电脑声音。请给手机接上耳机，避免回声。": return "Send mic audio and listen to PC audio at the same time. Use headphones to avoid feedback.";

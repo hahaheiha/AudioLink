@@ -151,11 +151,13 @@ namespace MicLink
                     Application.DoEvents();
                     if(!form.Visible) throw new Exception("Restore failed");
                     Await(()=>form.Controls.OfType<Label>().Any(l=>l.Text.StartsWith("通话语音")),"Missing profile");
+                    if(!form.Controls.OfType<Label>().Any(l=>l.Text.Contains("输出丢帧 0"))) throw new Exception("Missing mic stats");
                     Snap(form,"voice");
                     var activeOutput=pc.Output;
                     form.ChangeLanguage(Lang.English);
                     if(!pc.Streaming || pc.Output!=activeOutput ||
                         !form.Controls.OfType<Label>().Any(l=>l.Text.StartsWith("Voice call"))) throw new Exception("Language change interrupted audio");
+                    if(!form.Controls.OfType<Label>().Any(l=>l.Text.Contains("Output drops 0"))) throw new Exception("Missing English stats");
                     Snap(form,"voice-en");
                     form.ChangeLanguage(Lang.Chinese);
                     var packet=new byte[961];packet[0]=1;

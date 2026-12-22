@@ -6,8 +6,8 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("AudioLink")]
 [assembly: AssemblyProduct("AudioLink")]
-[assembly: AssemblyVersion("1.4.0.0")]
-[assembly: AssemblyFileVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.4.1.0")]
+[assembly: AssemblyFileVersion("1.4.1.0")]
 
 namespace MicLink
 {
@@ -164,7 +164,7 @@ namespace MicLink
         void RefreshLanguage()
         {
             ApplyLanguage();
-            Text="AudioLink 1.4.0  ·  "+Lang.T("无线音频");
+            Text="AudioLink 1.4.1  ·  "+Lang.T("无线音频");
             language.Items[0]=Lang.T("跟随系统");
             language.SelectedIndex=Lang.Choice;
             TranslateMenu(trayMenu.Items);
@@ -384,8 +384,13 @@ namespace MicLink
             meter.Invalidate();
             speakerLevel=live && !server.SpeakerMuted?Math.Max(speakerLevel*.82,Math.Max(0,1+20*Math.Log10(Math.Max(1,server.SpeakerLevel)/32768.0)/54)):0;
             speakerMeter.Invalidate();
-            details.Text=lastDisconnect!=null?lastDisconnect.Summary:Lang.T("48 kHz    /    16 bit    ·    TLS 加密   ")+(live?
-                "   "+DisconnectNotice.FormatDuration(server.Elapsed)+"   ·   "+(server.HasSpeaker?Lang.T("立体声播放"):Lang.T("麦克风单声道")):"");
+            if(lastDisconnect!=null) details.Text=lastDisconnect.Summary;
+            else if(live && server.HasMic)
+                details.Text="48 kHz · 16 bit · TLS · "+DisconnectNotice.FormatDuration(server.Elapsed)+
+                    " · "+Lang.T("最大间隔 ")+(server.Frames<2?"—":server.MaxGapMs+" ms")+
+                    " · "+Lang.T("输出丢帧 ")+server.Drops;
+            else details.Text=Lang.T("48 kHz    /    16 bit    ·    TLS 加密   ")+(live?
+                "   "+DisconnectNotice.FormatDuration(server.Elapsed)+"   ·   "+Lang.T("立体声播放"):"");
             if(ticks++%20==0)
             {
                 string[] seen=server.Phones();
