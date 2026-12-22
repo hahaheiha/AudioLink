@@ -164,7 +164,6 @@ namespace MicLink
                 case "正在等待手机启用回声消除…": return "Waiting for phone echo cancellation…";
                 case "连接后自动选择回声消除位置。": return "Echo processing location is selected on connection.";
                 case "通话语音由手机系统管理回声消除。": return "Voice call mode uses Android's echo control.";
-                case "旧版手机由电脑消除回声，建议更新手机端。": return "PC echo control for older phones. Update the phone app.";
                 case "仅扬声器模式无需回声消除。": return "Speaker-only mode has no mic to process.";
                 case "回声消除": return "Echo cancellation";
                 case "戴耳机时建议关闭。普通麦克风下，双向传音由手机处理，仅用麦克风由电脑处理。": return "Turn off for headphones. Standard mic uses the phone in duplex mode and the PC in mic-only mode.";

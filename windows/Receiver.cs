@@ -43,6 +43,7 @@ namespace MicLink
 
     sealed class Receiver : IDisposable
     {
+        public const string Protocol="AL2";
         public const int Mic=1, Speaker=2, Duplex=3;
         public volatile int Mode=Mic;
         public bool HasMic { get {return (Mode&Mic)!=0;} }
@@ -84,9 +85,10 @@ namespace MicLink
         public volatile int Level, Frames, Drops, MaxGapMs;
         public volatile SpeechOptions Enhancement=SpeechOptions.Default;
         public volatile string SpeechWarning="";
-        // Only a duplex peer which advertised V2 may receive control bytes.
-        const byte ReadyEcho=8,EchoOff=8,EchoOn=9,EchoFailed=10;
-        public volatile bool PhoneControl,PhoneActive,PhoneFailed,SystemVoice;
+        const byte ProtocolMismatch=11,EchoOff=8,EchoOn=9,EchoFailed=10;
+        public volatile bool PhoneActive,PhoneFailed,SystemVoice;
+        public bool UsesPhoneEcho {get {return Mode==Duplex && !SystemVoice;}}
+        public bool UsesPcEcho {get {return Mode==Mic && !SystemVoice;}}
         public string EchoNotice
         {
             get
@@ -94,9 +96,9 @@ namespace MicLink
                 if(!Streaming) return "";
                 if(!HasMic) return "仅扬声器模式无需回声消除。";
                 if(SystemVoice) return "通话语音由手机系统管理回声消除。";
-                if(PhoneControl) return PhoneFailed?"手机回声消除不可用，未消除回声。":
+                if(UsesPhoneEcho) return PhoneFailed?"手机回声消除不可用，未消除回声。":
                     PhoneActive?"手机正在消除回声":"正在等待手机启用回声消除…";
-                return Mode==Duplex?"旧版手机由电脑消除回声，建议更新手机端。":"";
+                return "";
             }
         }
         public volatile Endpoint Output;
@@ -151,7 +153,7 @@ namespace MicLink
         void Discover(object unused)
         {
             var remote=new IPEndPoint(IPAddress.Any,0);
-            byte[] reply=Encoding.UTF8.GetBytes("ML1 PC "+Environment.MachineName);
+            byte[] reply=Encoding.UTF8.GetBytes(Protocol+" PC "+Environment.MachineName);
             while(!closing)
             {
                 try
@@ -159,8 +161,8 @@ namespace MicLink
                     byte[] packet=discovery.Receive(ref remote);
                     if(packet.Length<10||packet.Length>160) continue;
                     string query=Encoding.UTF8.GetString(packet);
-                    if(!query.StartsWith("ML1 FIND ",StringComparison.Ordinal)) continue;
-                    string phone=Clean(query.Substring(9))+"  ·  "+remote.Address;
+                    if(!query.StartsWith(Protocol+" FIND ",StringComparison.Ordinal)) continue;
+                    string phone=Clean(query.Substring(Protocol.Length+6))+"  ·  "+remote.Address;
                     lock(gate) if(phones.Count<100 || phones.ContainsKey(phone)) phones[phone]=DateTime.UtcNow.AddSeconds(10);
                     discovery.Send(reply,reply.Length,remote);
                 }
@@ -171,7 +173,7 @@ namespace MicLink
         public void Search()
         {
             if(discovery==null) return;
-            var data=Encoding.ASCII.GetBytes("ML1 SEARCH");
+            var data=Encoding.ASCII.GetBytes(Protocol+" SEARCH");
             foreach(var n in NetworkInterface.GetAllNetworkInterfaces())
             {
                 if(n.OperationalStatus!=OperationalStatus.Up || n.NetworkInterfaceType==NetworkInterfaceType.Loopback) continue;
@@ -289,11 +291,9 @@ namespace MicLink
             using(var sha=SHA256.Create())
             {
                 byte[] raw=cert.RawData;
-                // Bind the requested direction to the displayed code while keeping
-                // microphone-only sessions interoperable with 1.1.
-                var all=new byte[raw.Length+token.Length+(Mode==Mic?0:1)];
+                var all=new byte[raw.Length+1+token.Length];
                 raw.CopyTo(all,0);
-                if(Mode!=Mic) all[raw.Length]=(byte)Mode;
+                all[raw.Length]=(byte)Mode;
                 token.CopyTo(all,all.Length-token.Length);
                 var hash=sha.ComputeHash(all);
                 return ((hash[0]*65536+hash[1]*256+hash[2])%1000000).ToString("D6");
@@ -311,6 +311,9 @@ namespace MicLink
                 using(var ssl=new SslStream(tcp.GetStream(),false))
                 {
                     ssl.AuthenticateAsServer(cert,false,SslProtocols.Tls12,false);
+                    var protocol=new byte[Protocol.Length];
+                    ReadAll(ssl,protocol);
+                    if(Encoding.ASCII.GetString(protocol)!=Protocol) {ssl.WriteByte(ProtocolMismatch);return;}
                     int mode=ssl.ReadByte();
                     if(mode<Mic || mode>Duplex) return;
                     var nonce=new byte[32];
@@ -394,19 +397,14 @@ namespace MicLink
                                 sessionClock.Restart();
                                 Streaming=true;
                             }
-                            // Version 1.3 phones offer a profile byte after opening the mic.
-                            // Older peers use the original ready message and send PCM directly.
-                            if(HasMic && length>=2 && name[length-2]==0 && name[length-1]==1)
+                            ssl.WriteByte(2);
+                            if(HasMic)
                             {
-                                bool v2=mode==Duplex && length>=4 && name[length-4]==0 && name[length-3]==2;
-                                ssl.WriteByte(v2?ReadyEcho:(byte)7);
                                 int profile=ssl.ReadByte();
                                 if(profile<0 || profile>2) return;
                                 SystemVoice=profile==1;
-                                PhoneControl=v2 && !SystemVoice;
-                                MicProfile=profile==1?"通话语音":profile==2?"普通麦克风（通话音源不可用）":"普通麦克风";
+                                MicProfile=SystemVoice?"通话语音":profile==2?"普通麦克风（通话音源不可用）":"普通麦克风";
                             }
-                            else ssl.WriteByte(2);
                             if(capture==null) Receive(ssl,token,sink,true);
                             else Share(tcp,ssl,token,sink,capture);
                         }
@@ -439,7 +437,7 @@ namespace MicLink
                     else trusted=null;
                     EndLocalMute(RestoreLocal);
                     SpeechWarning="";
-                    PhoneControl=PhoneActive=PhoneFailed=SystemVoice=false;
+                    PhoneActive=PhoneFailed=SystemVoice=false;
                     Streaming=false;Level=SpeakerLevel=0;MicProfile="";Peer="";Code="";pending=current=null;
                     if(notice!=null) disconnected.Enqueue(notice);
                 }
@@ -455,7 +453,7 @@ namespace MicLink
             var frame=new byte[WaveSink.FrameBytes];
             var arrival=System.Diagnostics.Stopwatch.StartNew();
             long previous=-1;
-            using(var speech=sink==null?null:new Speech(approvedOutput,approvedSource,!PhoneControl && !SystemVoice))
+            using(var speech=sink==null?null:new Speech(approvedOutput,approvedSource,UsesPcEcho))
             while(!closing)
             {
                 int type=ssl.ReadByte();
@@ -465,7 +463,7 @@ namespace MicLink
                     return;
                 }
                 if(type==2 && sink==null) continue;
-                if(PhoneControl && (type==EchoOn || type==EchoOff || type==EchoFailed))
+                if(UsesPhoneEcho && (type==EchoOn || type==EchoOff || type==EchoFailed))
                 {
                     PhoneActive=type==EchoOn;
                     PhoneFailed=type==EchoFailed;
@@ -515,7 +513,7 @@ namespace MicLink
                 {
                     // The downlink writer also handles changes during playback silence.
                     var fx=Enhancement;
-                    bool want=PhoneControl && fx.Enabled && fx.Echo;
+                    bool want=UsesPhoneEcho && fx.Enabled && fx.Echo;
                     if(requested!=want)
                     {
                         ssl.WriteByte(want?EchoOn:EchoOff);

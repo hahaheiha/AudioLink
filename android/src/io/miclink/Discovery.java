@@ -22,7 +22,7 @@ final class Discovery extends Thread {
         if (s!=null) s.close();
     }
     private void send(InetAddress address) {
-        byte[] query=("ML1 FIND "+Build.MODEL).getBytes(UTF_8);
+        byte[] query=(Link.PROTOCOL+" FIND "+Build.MODEL).getBytes(UTF_8);
         try { socket.send(new DatagramPacket(query,query.length,address,Link.PORT)); }
         catch (IOException ignored) {}
     }
@@ -53,9 +53,9 @@ final class Discovery extends Thread {
                 try { socket.receive(packet); } catch (SocketTimeoutException wait) { continue; }
                 if (packet.getPort()!=Link.PORT || !(packet.getAddress() instanceof Inet4Address)) continue;
                 String data=new String(buffer,0,packet.getLength(),UTF_8);
-                if (data.equals("ML1 SEARCH")) send(packet.getAddress());
-                else if (data.startsWith("ML1 PC ") && data.length()<80)
-                    listener.found(packet.getAddress().getHostAddress(),data.substring(7).replaceAll("[^\\p{L}\\p{N} ._-]",""));
+                if (data.equals(Link.PROTOCOL+" SEARCH")) send(packet.getAddress());
+                else if (data.startsWith(Link.PROTOCOL+" PC ") && data.length()<80)
+                    listener.found(packet.getAddress().getHostAddress(),data.substring(Link.PROTOCOL.length()+4).replaceAll("[^\\p{L}\\p{N} ._-]",""));
             }
         } catch (IOException | SecurityException ignored) {
             // Manual IP entry is available even on access points that block broadcast.

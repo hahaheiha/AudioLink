@@ -56,12 +56,14 @@ namespace MicLink
                 var nonce=new byte[32];
                 using(var rng=RandomNumberGenerator.Create()) rng.GetBytes(nonce);
                 int mode=pass==1?Receiver.Duplex:Receiver.Speaker;
+                ssl.Write(System.Text.Encoding.ASCII.GetBytes(Receiver.Protocol));
                 ssl.WriteByte((byte)mode);ssl.Write(nonce,0,32);ssl.WriteByte(1);ssl.WriteByte(65);
                 Check(ssl.ReadByte()==1,"request");
                 ssl.WriteByte(1);
                 Check(vol.Muted==start,"must not mute before approval");
                 Check(pc.Allow(pc.Code,cable,source,mode,pass!=2,pass!=4),"approval");
                 Check(ssl.ReadByte()==2,"start "+pc.Error);
+                if(mode==Receiver.Duplex) ssl.WriteByte(0);
                 Check(vol.Muted==(pass!=2 || start),"unexpected mute after approval "+pass);
                 if(pass==0)
                 {

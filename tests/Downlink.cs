@@ -45,8 +45,8 @@ namespace MicLink
                             if(mode==Receiver.Duplex)
                             {
                                 var enabled=new SpeechOptions(true,false,1,false,true);
-                                if(!SpinWait.SpinUntil(()=>pc.PhoneControl && pc.Frames>2,2000) || pc.PhoneActive)
-                                    throw new Exception("Expected V2 duplex with echo off");
+                                if(!SpinWait.SpinUntil(()=>pc.UsesPhoneEcho && pc.Frames>2,2000) || pc.PhoneActive)
+                                    throw new Exception("Expected duplex with echo off");
                                 pc.Enhancement=enabled;
                                 if(!SpinWait.SpinUntil(()=>pc.PhoneActive,2000) || pc.SpeechWarning!="")
                                     throw new Exception("Phone echo start");
@@ -60,7 +60,7 @@ namespace MicLink
                                     throw new Exception("Failed echo state persisted");
                                 pc.Enhancement=enabled;
                                 if(!SpinWait.SpinUntil(()=>pc.PhoneActive,2000)) throw new Exception("Phone echo retry");
-                                Console.WriteLine("Duplex V2 echo control, live on/off, error and recovery OK");
+                                Console.WriteLine("Duplex echo control, live on/off, error and recovery OK");
                             }
                             using(var sink=new WaveSink(cable.Id))
                             {

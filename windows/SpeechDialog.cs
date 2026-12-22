@@ -105,8 +105,8 @@ namespace MicLink
         {
             string warning=server.SpeechWarning;
             string route=server.EchoNotice;
-            if(master.Checked && echo.Checked && server.Streaming && server.HasMic &&
-                !server.PhoneControl && !server.SystemVoice && !SpeechOptions.CanReference(server.Output,server.Source))
+            if(master.Checked && echo.Checked && server.Streaming && server.UsesPcEcho &&
+                 !SpeechOptions.CanReference(server.Output,server.Source))
                 warning="回声消除不可用，请检查电脑播放设备。";
             notice.ForeColor=warning==""?Blue:Color.FromArgb(170,76,20);
             notice.Text=!master.Checked?"":warning!=""?Lang.T(warning):

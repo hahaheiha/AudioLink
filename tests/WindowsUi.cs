@@ -158,7 +158,8 @@ namespace MicLink
                     ssl.AuthenticateAsClient("MicLink",null,SslProtocols.Tls12,false);
                     var nonce=new byte[32];
                     using(var rng=RandomNumberGenerator.Create()) rng.GetBytes(nonce);
-                    byte[] label=System.Text.Encoding.ASCII.GetBytes(pass==3?"Android Phone\0\u0001":"Android Phone");
+                    byte[] label=System.Text.Encoding.ASCII.GetBytes("Android Phone");
+                    ssl.Write(System.Text.Encoding.ASCII.GetBytes(Receiver.Protocol));
                     ssl.WriteByte((byte)(pass==3?1:pass+1));ssl.Write(nonce,0,nonce.Length);
                     ssl.WriteByte((byte)label.Length);ssl.Write(label,0,label.Length);
                     if(ssl.ReadByte()!=1) throw new Exception("Expected pairing");
@@ -184,7 +185,7 @@ namespace MicLink
                         continue;
                     }
                     prompt.Controls.OfType<Button>().Single(b=>b.Text=="允许连接").PerformClick();
-                    if(ssl.ReadByte()!=7 || !pc.Streaming || form.Visible) throw new Exception("Single approval failed");
+                    if(ssl.ReadByte()!=2 || !pc.Streaming || form.Visible) throw new Exception("Single approval failed");
                     ssl.WriteByte(1);
                     form.RestoreWindow();
                     Application.DoEvents();

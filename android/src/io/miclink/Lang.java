@@ -90,7 +90,6 @@ final class Lang {
             case "电脑正忙": return "PC busy";
             case "电脑音频设备不可用，请刷新后重连": return "PC audio unavailable. Refresh devices and reconnect.";
             case "电脑身份已变化，请重新配对": return "PC identity changed. Pair again.";
-            case "请确认电脑端已更新到 1.2": return "Update AudioLink on your PC to version 1.2 or later.";
             case "电脑确认超时": return "PC approval timed out";
             case "请在电脑上重新配对": return "Pair again on your PC";
             case "音频协议不匹配": return "Incompatible audio protocol";

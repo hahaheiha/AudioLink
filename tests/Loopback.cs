@@ -31,11 +31,21 @@ namespace MicLink
             {
                 pc.Output=outDev;
                 udp.Client.ReceiveTimeout=2000;
-                var query=System.Text.Encoding.UTF8.GetBytes("ML1 FIND TestPhone");
+                var query=System.Text.Encoding.UTF8.GetBytes("AL2 FIND TestPhone");
                 udp.Send(query,query.Length,new IPEndPoint(IPAddress.Loopback,Receiver.Port));
                 IPEndPoint end=null;
-                Expect(System.Text.Encoding.UTF8.GetString(udp.Receive(ref end)).StartsWith("ML1 PC ") && pc.Phones().Length==1,"LAN discovery");
+                Expect(System.Text.Encoding.UTF8.GetString(udp.Receive(ref end)).StartsWith("AL2 PC ") && pc.Phones().Length==1,"LAN discovery");
                 Console.WriteLine("Discovery OK");
+                using(var foreign=new TcpClient("127.0.0.1",Receiver.Port))
+                using(var invalid=new SslStream(foreign.GetStream(),false,(s,c,h,e)=>true))
+                {
+                    foreign.ReceiveTimeout=3000;
+                    invalid.AuthenticateAsClient("MicLink",null,SslProtocols.Tls12,false);
+                    invalid.Write(new byte[]{1,0,0},0,3);
+                    Expect(invalid.ReadByte()==11 && pc.Code=="" && pc.Peer=="" && !pc.Streaming,
+                        "Unexpected pairing or streaming on protocol mismatch");
+                }
+                Console.WriteLine("Protocol mismatch rejected before pairing");
                 WebRtcApm.WarmUp();
                 var token=new byte[32];using(var rng=RandomNumberGenerator.Create()) rng.GetBytes(token);
                 for(int pass=0;pass<4;pass++)
@@ -50,6 +60,7 @@ namespace MicLink
                         tcp.ReceiveTimeout=4000;
                         tcp.NoDelay=true;
                         ssl.AuthenticateAsClient("MicLink",null,SslProtocols.Tls12,false);
+                        ssl.Write(System.Text.Encoding.ASCII.GetBytes(Receiver.Protocol));
                         ssl.WriteByte(1);ssl.Write(token,0,32);ssl.WriteByte(1);ssl.WriteByte(65);
                         int reply=ssl.ReadByte();
                         if(pass==2) {Expect(reply==3,"Revoked token");continue;}
@@ -57,13 +68,15 @@ namespace MicLink
                         {
                             Expect(reply==1 && !pc.Streaming,"Permission required");
                             var raw=ssl.RemoteCertificate.GetRawCertData();
-                            var data=new byte[raw.Length+32];raw.CopyTo(data,0);token.CopyTo(data,raw.Length);
+                            var data=new byte[raw.Length+33];raw.CopyTo(data,0);
+                            data[raw.Length]=Receiver.Mic;token.CopyTo(data,raw.Length+1);
                             var hash=SHA256.Create().ComputeHash(data);
                             string code=((hash[0]*65536+hash[1]*256+hash[2])%1000000).ToString("D6");
                             Expect(code==pc.Code,"Authentication code");
                             pc.Allow(code);ssl.WriteByte(1);reply=ssl.ReadByte();
                         }
                         Expect(reply==2,"Cannot start "+pc.Error);
+                        ssl.WriteByte(0); // Standard mic profile, also on reconnect.
                         Expect(pc.MaxGapMs==0 && pc.Drops==0,"Fresh session counters");
                         var frame=new byte[961];
                         frame[0]=1;
@@ -109,6 +122,7 @@ namespace MicLink
                         {
                             client.ReceiveTimeout=3000;
                             test.AuthenticateAsClient("MicLink",null,SslProtocols.Tls12,false);
+                            test.Write(System.Text.Encoding.ASCII.GetBytes(Receiver.Protocol));
                             test.WriteByte(Receiver.Duplex);test.Write(token,0,32);test.WriteByte(1);test.WriteByte(65);
                             Expect(test.ReadByte()==3 && !pc.Streaming,"Cannot add speaker on microphone resume");
                         }

@@ -1,10 +1,10 @@
 # AudioLink
 
-[English](README.en.md) · [下载最新版](https://github.com/hahaheiha/AudioLink/releases/latest) · [使用说明](dist/1.6.0/使用说明.txt)
+[English](README.en.md) · [下载最新版](https://github.com/hahaheiha/AudioLink/releases/latest) · [使用说明](dist/1.7.0/使用说明.txt)
 
 把安卓手机当作 Windows 电脑的无线麦克风、扬声器，或同时使用两者。音频在局域网内传输，无需注册账号。
 
-**快速开始**　下载 [AudioLink.exe](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.exe) 在电脑运行，在手机上安装 [AudioLink.apk](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.apk)。从旧版升级时，请先右键托盘图标退出旧版，手机可直接覆盖安装同一签名的 APK。
+**快速开始**　下载 [AudioLink.exe](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.exe) 在电脑运行，在手机上安装 [AudioLink.apk](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.apk)。请使用同一发行包中的 EXE 和 APK。1.7.0 更换了连接协议，两端都需要更新。升级前先右键托盘图标退出旧版，手机可直接覆盖安装同一签名的 APK。
 
 **切换语言**　在电脑和手机右上角选择「跟随系统」「简体中文」或「English」。两端分别保存设置。默认在中文系统使用简体中文，其他系统使用英文。
 
@@ -65,7 +65,7 @@ Android 在麦克风和双向模式下默认使用普通麦克风，保留之前
 
 仅用手机作麦克风时，请在连接前选择电脑实际外放的实体扬声器。电脑从该设备获取本地参考音频，不把电脑声音发给手机。仅作扬声器时无需处理。
 
-系统通话语音使用 Android 自带的回声处理，开关不控制系统音效。旧版手机的普通双向模式仍由电脑尝试消除回声。新手机端需要 ARM64 或 x86-64 及兼容的原生库环境。若加载失败，界面提示未消除回声，传音和其他增强继续工作。
+系统通话语音使用 Android 自带的回声处理，开关不控制系统音效。手机端的 WebRTC 回声消除需要 ARM64 或 x86-64 及兼容的原生库环境。若加载失败，界面提示未消除回声，传音和其他增强继续工作。
 
 增强只作用于手机发往电脑的麦克风声音。关闭总开关即可对比原声。
 
@@ -81,7 +81,7 @@ Android 在麦克风和双向模式下默认使用普通麦克风，保留之前
 
 点选电脑即授权手机向该接收端发起 TLS 1.2 连接。电脑每次运行创建临时自签名证书。双方显示用证书和会话随机数生成的六位核对码，用户在电脑端核对并允许一次，手机收到允许信号后才开始采音。发现协议没有认证，首次连接请只在可信网络选择自己控制的电脑。手机在本次服务内固定对端证书，电脑为异常中断的会话保留 120 秒的重连窗口。初次连接失败最多重试 3 次，已传音的会话最多重试 50 次，间隔逐步增大至 2 秒。主动停止后需重新确认。没有云服务器或录音文件。
 
-每次连接一台手机，单个 TLS 连接可双向收发。首次握手标记 1、2、3 分别表示麦克风、扬声器和双向模式。麦克风协议继续兼容 1.1。重连不能额外开启另一方向，也不会自动切换到其他电脑播放设备。
+每次连接一台手机，单个 TLS 连接可双向收发。局域网发现和 TLS 握手统一使用 `AL2` 标记。传音方向 1、2、3 分别表示麦克风、扬声器和双向模式。使用麦克风时，每次连接都先上报实际录音模式。重连不能额外开启另一方向，也不会自动切换到其他电脑播放设备。
 
 音频为 48 kHz、16 位小端 PCM，每帧 10 ms。麦克风上行单声道，每帧 960 字节。电脑声音下行立体声，每帧 1920 字节。双向传输净载荷约 2.30 Mbps。电脑端将常见的 PCM 或浮点混音格式转换为立体声，Android 使用 AudioTrack 播放。空闲时通过心跳保持连接。拥堵或播放端缓冲区排满可能导致延迟或丢帧。
 

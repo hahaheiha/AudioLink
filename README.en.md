@@ -1,12 +1,12 @@
 # AudioLink
 
-[简体中文](README.md) · [Latest release](https://github.com/hahaheiha/AudioLink/releases/latest) · [User guide](dist/1.6.0/Guide.txt)
+[简体中文](README.md) · [Latest release](https://github.com/hahaheiha/AudioLink/releases/latest) · [User guide](dist/1.7.0/Guide.txt)
 
 Stream audio between an Android phone and a Windows PC on the same local network. Use the phone as a microphone, a speaker, or both at once. No account or cloud service is required.
 
 ## Quick start
 
-1. Download [AudioLink.exe](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.exe) for Windows 10 or 11 with .NET Framework 4.8. Install [AudioLink.apk](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.apk) on Android 8 or later.
+1. Download [AudioLink.exe](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.exe) for Windows 10 or 11 with .NET Framework 4.8. Install [AudioLink.apk](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.apk) on Android 8 or later. Use the EXE and APK from the same release. Version 1.7.0 uses the `AL2` protocol for discovery and connection setup, so update both devices together.
 2. Connect both devices to the same trusted network. Open the apps and choose a mode on the phone.
 3. Tap the PC name. Match the six digits, review the selected devices and click **Allow connection** on the PC.
 4. To switch languages, use the control at the top right of either app. **System** selects Simplified Chinese on Chinese systems and English elsewhere. Each device remembers its own setting.
@@ -41,7 +41,7 @@ In Both mode, send game and team chat audio to the selected playback device. Use
 
 In mic-only mode, select the PC speakers before connecting. Windows uses their local mix and sends no playback audio to the phone. Speaker-only mode needs no echo processing.
 
-Voice call mode leaves echo control to Android, independent of the app switch. Older Standard mic clients keep PC processing. Phone echo cancellation requires ARM64 or x86-64 with compatible native libraries. If loading fails, an alert appears and audio continues without echo cancellation.
+Voice call mode leaves echo control to Android, independent of the app switch. Phone echo cancellation requires ARM64 or x86-64 with compatible native libraries. If loading fails, an alert appears and audio continues without echo cancellation.
 
 Only the phone-to-PC microphone path is processed. Turn off the master switch to compare the original sound.
 

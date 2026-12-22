@@ -10,6 +10,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 /** Wire protocol shared by the foreground service and the JVM integration test. */
 final class Link {
+    static final String PROTOCOL="AL2";
     static final int PORT = 43961;
     static final int FRAME = 960;
     static final int MIC = 1, SPEAKER = 2, BOTH = 3;
@@ -33,16 +34,9 @@ final class Link {
     private volatile boolean stopped;
     private volatile String failure;
 
-    // The suffix is ignored by legacy receivers. Only a negotiated READY_PROFILE
-    // reply allows the extra byte before the first microphone frame.
-    private static final String PROFILE_V1="\0\1";
-    // Keep the profile suffix last so a 1.3–1.5 receiver can still read it.
-    private static final String DUPLEX_V2="\0\2"+PROFILE_V1;
-    private static final int READY_PROFILE=7, READY_ECHO=8;
     static final int ECHO_OFF=8, ECHO_ON=9, ECHO_FAILED=10;
-    private boolean sendProfile;
     void reportProfile(OutputStream stream,boolean voice,boolean requested) throws IOException {
-        if (sendProfile) stream.write(voice?1:requested?2:0);
+        stream.write(voice?1:requested?2:0);
     }
 
     private final int mode;
@@ -65,6 +59,7 @@ final class Link {
         if (value == 3) throw new End("电脑已断开或配对超时");
         if (value == 4) throw new IOException("电脑正忙");
         if (value == 6) throw new End("电脑音频设备不可用，请刷新后重连");
+        if (value == 11) throw new End("音频协议不匹配");
         if (value < 0) throw new EOFException();
         return value;
     }
@@ -103,36 +98,29 @@ final class Link {
                 throw new End("电脑身份已变化，请重新配对");
             OutputStream output = tls.getOutputStream();
             InputStream input = tls.getInputStream();
-            String suffix=mode==BOTH?DUPLEX_V2:(mode&MIC)!=0?PROFILE_V1:"";
-            byte[] label = (model+suffix).getBytes(UTF_8);
-            if (model.isEmpty() || label.length > 128) label = ("Android"+suffix).getBytes(UTF_8);
+            byte[] label=model.getBytes(UTF_8);
+            if (label.length==0 || label.length>128) label="Android".getBytes(UTF_8);
             ByteArrayOutputStream hello = new ByteArrayOutputStream();
+            hello.write(PROTOCOL.getBytes(UTF_8));
             hello.write(mode); hello.write(token); hello.write(label.length); hello.write(label);
             output.write(hello.toByteArray());
-            int reply;
-            try { reply=control(input); }
-            catch (EOFException e) {
-                if (mode!=MIC && pinned==null) throw new End("请确认电脑端已更新到 1.2");
-                throw e;
-            }
+            int reply=control(input);
             if (reply == 1) {
                 MessageDigest sha = MessageDigest.getInstance("SHA-256");
                 sha.update(cert);
-                if (mode!=MIC) sha.update((byte)mode);
+                sha.update((byte)mode);
                 byte[] hash = sha.digest(token);
                 int number = ((hash[0]&255)<<16) | ((hash[1]&255)<<8) | (hash[2]&255);
                 listener.pairing(String.format(Locale.ROOT,"%06d",number%1000000));
                 if (stopped) throw new End("已停止");
                 pinned = cert;
-                // The initial tap is the phone's consent. Retain the 1.0 wire format.
                 output.write(1);
                 tls.setSoTimeout(46000);
                 try { reply = control(input); }
                 catch (SocketTimeoutException expired) { throw new End("电脑确认超时"); }
             }
-            final boolean echoControl = reply == READY_ECHO && mode == BOTH;
-            sendProfile = echoControl || (reply == READY_PROFILE && (mode&MIC)!=0);
-            if ((!sendProfile && reply != 2) || pinned == null) throw new End("请在电脑上重新配对");
+            if (reply != 2) throw new End("音频协议不匹配");
+            if (pinned == null) throw new End("请在电脑上重新配对");
             if (stopped) throw new End("已停止");
             tls.setSoTimeout(4500);
             // One reader handles all downlink packets and heartbeats. Closing raw
@@ -144,7 +132,7 @@ final class Link {
                     while (!stopped && active==raw) {
                         int type=control(down);
                         if (type==2) continue;
-                        if (echoControl && (type==ECHO_ON || type==ECHO_OFF)) {
+                        if (mode==BOTH && (type==ECHO_ON || type==ECHO_OFF)) {
                             if (!stopped && active==raw) listener.echo(type==ECHO_ON);
                             continue;
                         }
