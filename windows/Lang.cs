@@ -61,7 +61,7 @@ namespace MicLink
                 case "无线麦克风  /  手机扬声器": return "Wireless mic  /  Speaker";
                 case "手机麦克风": return "Phone mic";
                 case "电脑声音": return "PC audio";
-                case "手机麦克风  →  电脑输出": return "Phone microphone  →  PC output";
+                case "手机麦克风  →  电脑输出": return "Phone mic  →  PC output";
                 case "刷新设备": return "Refresh";
                 case "手机仅作扬声器时无需设置此项。": return "Skip this setting when using your phone as a speaker only.";
                 case "通话软件的麦克风请选择 Steam Streaming Microphone。": return "Select Steam Streaming Microphone as the mic in your calling app.";
@@ -143,6 +143,30 @@ namespace MicLink
                 case "请将播放设备设置为 48 kHz 立体声": return "Set the playback device to 48 kHz stereo";
                 case "跟随系统": return "System";
                 case "无法保存语言选择。": return "Could not save the language setting.";
+                case "AudioLink  ·  语音增强": return "AudioLink  ·  Voice enhancement";
+                case "语音增强 · 开": return "Voice FX · On";
+                case "语音增强 · 关": return "Voice FX · Off";
+                case "语音增强 · 检查": return "Voice FX · Check";
+                case "无法保存语音增强设置。": return "Could not save voice settings.";
+                case "启用电脑端语音增强": return "Enhance voice on this PC";
+                case "推荐手机使用普通麦克风，避免重复处理。": return "Use Standard mic on the phone to avoid processing twice.";
+                case "降噪": return "Noise suppression";
+                case "低": return "Low";
+                case "中（推荐）": return "Medium (default)";
+                case "高": return "High";
+                case "自动跟踪底噪。轻度降噪，优先保留轻声和尾音。": return "Adapts to background noise. Low preserves softer speech.";
+                case "自动跟踪底噪。适合较嘈杂的环境，轻声可能被削弱。": return "Adapts to louder backgrounds. High may suppress soft speech.";
+                case "自动跟踪底噪。日常通话和游戏建议用中档。": return "Adapts to background noise. Use Medium for calls and games.";
+                case "自动增益": return "Automatic gain";
+                case "自动平衡说话音量，限制过大的声音。": return "Balances speech volume and limits loud peaks.";
+                case "回声消除": return "Echo cancellation";
+                case "戴耳机时建议关闭。开启后使用所选电脑播放设备的声音作为本地参考。": return "Turn off for headphones. Uses the selected PC playback device as a local echo reference.";
+                case "完成": return "Done";
+                case "更改即时生效": return "Changes apply immediately";
+                case "回声消除不可用，请检查电脑播放设备。": return "Echo cancellation unavailable. Check the playback device.";
+                case "参考设备 · ": return "Reference · ";
+                case "仅处理手机麦克风": return "Only phone mic audio is processed";
+                case "语音增强不可用，已使用原声。": return "Voice enhancement unavailable. Using original audio.";
                 default: return text;
             }
         }

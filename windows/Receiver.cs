@@ -82,6 +82,8 @@ namespace MicLink
         public bool TryGetDisconnect(out DisconnectNotice notice) {return disconnected.TryDequeue(out notice);}
         public volatile bool Streaming, Muted=false;
         public volatile int Level, Frames, Drops, MaxGapMs;
+        public volatile SpeechOptions Enhancement=SpeechOptions.Default;
+        public volatile string SpeechWarning="";
         public volatile Endpoint Output;
         public bool Discoverable { get {return discovery!=null;} }
         public bool CanResume { get {lock(gate) return trusted!=null && expires>DateTime.UtcNow;} }
@@ -418,6 +420,7 @@ namespace MicLink
                     }
                     else trusted=null;
                     EndLocalMute(RestoreLocal);
+                    SpeechWarning="";
                     Streaming=false;Level=SpeakerLevel=0;MicProfile="";Peer="";Code="";pending=current=null;
                     if(notice!=null) disconnected.Enqueue(notice);
                 }
@@ -433,6 +436,7 @@ namespace MicLink
             var frame=new byte[WaveSink.FrameBytes];
             var arrival=System.Diagnostics.Stopwatch.StartNew();
             long previous=-1;
+            using(var speech=sink==null?null:new Speech(approvedOutput,approvedSource))
             while(!closing)
             {
                 int type=ssl.ReadByte();
@@ -456,7 +460,8 @@ namespace MicLink
                     peak=Math.Max(peak,Math.Abs(value));
                 }
                 Level=peak;
-                if(Muted) Array.Clear(frame,0,frame.Length);
+                speech.Process(frame,Enhancement,Muted);
+                SpeechWarning=speech.Warning;
                 if(!sink.Write(frame)) Drops++;
                 if(++Frames%25==0 && sendAcks) ssl.WriteByte(2);
             }

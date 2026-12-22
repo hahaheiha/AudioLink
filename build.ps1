@@ -11,7 +11,7 @@ function Invoke-Checked {
     & $Tool @Arguments
     if ($LASTEXITCODE -ne 0) { throw "$Tool failed ($LASTEXITCODE)" }
 }
-$dist="dist\1.4.1"
+$dist="dist\1.5.0"
 New-Item -ItemType Directory -Force build,$dist | Out-Null
 Add-Type -AssemblyName System.Drawing
 $bitmap=[Drawing.Bitmap]::new(64,64)
@@ -34,9 +34,11 @@ $pen.Dispose()
 $bg.Dispose()
 $graphics.Dispose()
 $bitmap.Dispose()
-Invoke-Checked "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" @(
+Copy-Item -LiteralPath THIRD-PARTY-NOTICES.txt -Destination $dist
+$apmResources = & .\apm-resources.ps1
+Invoke-Checked "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" (@(
     "/nologo","/codepage:65001","/target:winexe","/optimize+","/out:$dist\AudioLink.exe","/win32manifest:windows\MicLink.manifest",
-    "/win32icon:build\miclink.ico","windows\*.cs")
+    "/win32icon:build\miclink.ico","windows\*.cs")+$apmResources)
 if ($WindowsOnly) { return }
 if (!$Jdk) { $Jdk="$env:ProgramFiles\Java\jdk-17" }
 $env:JAVA_HOME=$Jdk

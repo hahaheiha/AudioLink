@@ -36,6 +36,7 @@ namespace MicLink
                 IPEndPoint end=null;
                 Expect(System.Text.Encoding.UTF8.GetString(udp.Receive(ref end)).StartsWith("ML1 PC ") && pc.Phones().Length==1,"LAN discovery");
                 Console.WriteLine("Discovery OK");
+                WebRtcApm.WarmUp();
                 var token=new byte[32];using(var rng=RandomNumberGenerator.Create()) rng.GetBytes(token);
                 for(int pass=0;pass<4;pass++)
                 {
@@ -73,12 +74,15 @@ namespace MicLink
                         }
                         for(int j=1;j<=100;j++)
                         {
+                            if(j==1 || j==51)
+                                pc.Enhancement=new SpeechOptions(j==1,true,1,true,false);
                             ssl.Write(frame,0,frame.Length);
                             if(j%25==0) Expect(ssl.ReadByte()==2,"Missing heartbeat");
                             // On reconnect simulate delivery in ten-frame batches.
                             if(pass!=1) Thread.Sleep(10);
                             else if(j%10==0) Thread.Sleep(100);
                         }
+                        Expect(pc.SpeechWarning=="","Enhanced receiver failed");
                         Expect(pc.Level==1500 && pc.Frames==100,"PCM integrity");
                         if(pass==1) Expect(pc.MaxGapMs>=80 && pc.Drops==0,"Burst delivery");
                         Console.WriteLine("Stream pass "+pass+" OK, drops "+pc.Drops+", max gap "+pc.MaxGapMs+" ms");

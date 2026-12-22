@@ -61,6 +61,37 @@ namespace MicLink
             if(failed!=null) throw failed;
             if(!prompted) throw new Exception("Close prompt missing");
         }
+        static void CheckSpeech(App form,Receiver server,bool enabled,string suffix)
+        {
+            Exception failed=null;
+            form.BeginInvoke(new Action(delegate {
+                var dialog=Application.OpenForms.OfType<SpeechDialog>().Single();
+                try
+                {
+                    var controls=dialog.Controls.OfType<CheckBox>().ToArray();
+                    if(controls.Length!=4 || !controls[1].Checked || !controls[2].Checked || controls[3].Checked)
+                        throw new Exception("Speech defaults");
+                    controls[0].Checked=enabled;
+                    if(server.Enhancement.Enabled!=enabled || server.Enhancement.Level!=1)
+                        throw new Exception("Master switch");
+                    if(enabled)
+                    {
+                        var levels=dialog.Controls.OfType<RadioButton>().ToArray();
+                        levels[2].Checked=true;
+                        if(server.Enhancement.Level!=2) throw new Exception("High strength");
+                        levels[1].Checked=true;
+                        controls[3].Checked=true;
+                        if(!server.Enhancement.Echo) throw new Exception("Echo selection");
+                        controls[3].Checked=false;
+                    }
+                    Snap(dialog,"enhancement"+suffix);
+                }
+                catch(Exception ex) {failed=ex;}
+                finally {dialog.Close();}
+            }));
+            form.ShowSpeech();
+            if(failed!=null) throw failed;
+        }
         static void Test()
         {
             Application.EnableVisualStyles();
@@ -85,12 +116,20 @@ namespace MicLink
                     checks[0].Checked=true;
                     if(!pc.MuteLocal || !checks[1].Enabled) throw new Exception("Restore settings");
                 }
+                if(pc.Enhancement.Enabled) throw new Exception("Enhancement should be opt-in");
                 Snap(form,"main");
+                CheckSpeech(form,pc,true,"");
+                if(!SpeechOptions.Load(path+".speech").Enabled) throw new Exception("Speech persistence");
                 form.ChangeLanguage(Lang.English);
                 Lang.Load(languageFile);
                 if(!Lang.IsEnglish || !form.Text.Contains("Wireless audio") ||
                     !form.Controls.OfType<Button>().Any(b=>b.Text=="Refresh")) throw new Exception("English setting");
                 Snap(form,"main-en");
+                CheckSpeech(form,pc,true,"-en");
+                CheckSpeech(form,pc,false,"-off");
+                var heading=form.Controls.OfType<Label>().Single(l=>l.Text.StartsWith("Phone mic  "));
+                if(heading.PreferredWidth>heading.Width+2)
+                    throw new Exception("Mic heading clipped");
                 CloseWith(form,dialog=>{
                     if(!dialog.Controls.OfType<RadioButton>().Any(b=>b.Text=="Exit app")) throw new Exception("English close");
                     Snap(dialog,"close-en");
@@ -169,6 +208,7 @@ namespace MicLink
                         Thread.Sleep(10);
                         if(j%25==24 && ssl.ReadByte()!=2) throw new Exception("Heartbeat lost");
                     }
+                    if(pc.SpeechWarning!="") throw new Exception(pc.SpeechWarning);
                     if(!pc.Streaming || pc.Frames!=50 || form.Visible) throw new Exception("Stream interrupted");
                     if(form.NoticeCount!=0) throw new Exception("False disconnect");
                     ssl.WriteByte(0);
@@ -200,6 +240,7 @@ namespace MicLink
                 if(!form.IsDisposed || new ClosePreference(path).Action!=CloseAction.Exit)
                     throw new Exception("Default exit failed");
             }
+            System.IO.File.Delete(path+".speech");
             System.IO.File.Delete(languageFile);
             System.IO.File.Delete(path);
             Console.WriteLine("Chinese and English, persistence, switching while pairing and streaming OK");

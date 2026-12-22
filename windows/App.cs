@@ -6,8 +6,8 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("AudioLink")]
 [assembly: AssemblyProduct("AudioLink")]
-[assembly: AssemblyVersion("1.4.1.0")]
-[assembly: AssemblyFileVersion("1.4.1.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyFileVersion("1.5.0.0")]
 
 namespace MicLink
 {
@@ -23,7 +23,8 @@ namespace MicLink
         readonly Label localHint;
         readonly Timer timer=new Timer();
         readonly Label status,peer,route,phones,addresses,details;
-        readonly Button stop,mute,refresh,quietSpeaker;
+        readonly Button stop,mute,refresh,quietSpeaker,speechButton;
+        readonly string speechFile;
         readonly NotifyIcon tray=new NotifyIcon();
         readonly ContextMenuStrip trayMenu=new ContextMenuStrip();
         readonly ToolStripMenuItem trayMute=new ToolStripMenuItem("静音");
@@ -87,6 +88,10 @@ namespace MicLink
             server=r;
             closing=new ClosePreference(preferenceFile??System.IO.Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AudioLink","close-action.txt"));
+            speechFile=preferenceFile==null?System.IO.Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AudioLink","speech.txt"):preferenceFile+".speech";
+            server.Enhancement=SpeechOptions.Load(speechFile);
+            if(server.Enhancement.Enabled) WebRtcApm.WarmUp();
             ClientSize=new Size(588,666);
             Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             SetupTray();
@@ -105,7 +110,8 @@ namespace MicLink
             meter=MakeMeter("手机麦克风",160,Green,()=>level);
             speakerMeter=MakeMeter("电脑声音",189,Color.FromArgb(119,180,255),()=>speakerLevel);
             details=TextAt("",48,218,493,24,13,Color.FromArgb(175,196,223));
-            TextAt("手机麦克风  →  电脑输出",30,264,381,31,16,Ink,true);
+            TextAt("手机麦克风  →  电脑输出",30,264,277,31,16,Ink,true);
+            speechButton=ActionAt("",313,264,143,32,false,delegate {ShowSpeech();});
             refresh=ActionAt("刷新设备",466,264,92,32,false,delegate { LoadDevices(); });
             devices.Bounds=new Rectangle(30,303,528,36);
             devices.Font=Face(16,false);devices.DropDownStyle=ComboBoxStyle.DropDownList;
@@ -137,6 +143,25 @@ namespace MicLink
             timer.Tick+=delegate {UpdateView();};
             timer.Start();
         }
+        internal void ShowSpeech()
+        {
+            if(asking) return;
+            asking=true;
+            try
+            {
+                using(var dialog=new SpeechDialog(server,Icon))
+                {
+#if TEST
+                    if(SilentPreview) dialog.Opacity=0;
+#endif
+                    dialog.ShowDialog(this);
+                }
+                if(!server.Enhancement.Save(speechFile))
+                    MessageBox.Show(Lang.T("无法保存语音增强设置。"),"AudioLink",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            }
+            finally {asking=false;}
+            UpdateView();
+        }
         void UpdateRoute()
         {
             var d=server.Output;
@@ -164,7 +189,7 @@ namespace MicLink
         void RefreshLanguage()
         {
             ApplyLanguage();
-            Text="AudioLink 1.4.1  ·  "+Lang.T("无线音频");
+            Text="AudioLink 1.5.0  ·  "+Lang.T("无线音频");
             language.Items[0]=Lang.T("跟随系统");
             language.SelectedIndex=Lang.Choice;
             TranslateMenu(trayMenu.Items);
@@ -359,6 +384,10 @@ namespace MicLink
             peer.Text=server.Error!=""?Lang.T(server.Error):idle?
                 (lastDisconnect!=null?lastDisconnect.Peer+Lang.T(" 已断开"):Lang.T("打开手机上的 AudioLink，选择这台电脑。")):
                 (profile==""?name:profile+"   ·   "+name);
+            speechButton.Text=Lang.T(!server.Enhancement.Enabled?"语音增强 · 关":
+                server.SpeechWarning!=""?"语音增强 · 检查":"语音增强 · 开");
+            speechButton.BackColor=server.Enhancement.Enabled?Blue:Color.FromArgb(230,237,252);
+            speechButton.ForeColor=server.Enhancement.Enabled?Color.White:Blue;
             devices.Enabled=sources.Enabled=refresh.Enabled=idle && !reconnect;
             bool local=LocalPlayback.Supported(server.Source);
             playback.Sync(server);

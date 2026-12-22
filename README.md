@@ -1,6 +1,6 @@
 # AudioLink
 
-[English](README.en.md) · [下载最新版](https://github.com/hahaheiha/AudioLink/releases/latest) · [使用说明](dist/1.4.1/使用说明.txt)
+[English](README.en.md) · [下载最新版](https://github.com/hahaheiha/AudioLink/releases/latest) · [使用说明](dist/1.5.0/使用说明.txt)
 
 把安卓手机当作 Windows 电脑的无线麦克风、扬声器，或同时使用两者。音频在局域网内传输，无需注册账号。
 
@@ -49,6 +49,24 @@ Android 在麦克风和双向模式下默认使用普通麦克风，保留之前
 
 麦克风串流时，Windows 显示本次连接收到相邻两帧的最大时间间隔和输出队列满时丢弃的帧数。每帧 10 毫秒，收到的间隔可能因手机调度、网络或电脑负载而变化。输出丢帧只统计电脑播放端，计数为 0 也可能有上游静音或下游语音处理。重新连接后统计清零。
 
+## 电脑端语音增强
+
+在 Windows 的「手机麦克风 → 电脑输出」右侧点「语音增强」。总开关默认关闭。更改即时生效，电脑会记住选择。
+
+建议手机使用普通麦克风。选择系统通话语音时也可以开启电脑增强，但重复处理可能削弱轻声。
+
+首次启用时，降噪为中档，自动增益开启，回声消除关闭。平时用中档即可，每档都会自动跟踪背景噪声。
+
+轻声或尾音被削弱时试低档。风扇等持续底噪过大时试高档。自动增益会平衡说话音量并限制峰值。
+
+戴耳机时建议关闭回声消除。外放有回声时，先在电脑播放设备下拉框中选择实际扬声器，再开启回声消除。
+
+开启后，电脑在麦克风串流期间读取所选播放设备的混合声音作为本地参考。仅作麦克风时不会把电脑声音发给手机。
+
+请使用独立于麦克风输出的实体播放设备。参考不可用时，界面会提示，其他已选增强功能可继续使用。
+
+增强只作用于手机发往电脑的麦克风声音。关闭总开关即可对比原声。
+
 ## 运行环境
 
 - Android 8.0+，原生 Java，最低 API 26，目标 API 35。
@@ -80,7 +98,9 @@ Android 在麦克风和双向模式下默认使用普通麦克风，保留之前
 
 ## 构建与测试
 
-在 PowerShell 中运行。需 Windows 自带的 .NET Framework C# 编译器和 JDK 17。Android 依赖为 SDK Platform 35 和 Build Tools 35.0.0，不依赖 Gradle、Android Studio 或第三方库。
+在 PowerShell 中运行。需 Windows 自带的 .NET Framework C# 编译器和 JDK 17。Android 依赖为 SDK Platform 35 和 Build Tools 35.0.0，手机端不依赖 Gradle、Android Studio 或第三方库。
+
+Windows 首次构建或测试会从 NuGet 下载固定版本的 [SoundFlow.Extensions.WebRtc.Apm 1.4.2](https://www.nuget.org/packages/SoundFlow.Extensions.WebRtc.Apm/1.4.2)，验证包的 SHA-256 后，仅将其中的 x86/x64 原生 WebRTC APM 及[许可说明](THIRD-PARTY-NOTICES.txt)嵌入 EXE。已缓存的构建可离线运行。首次开启增强时，程序将当前架构的模块解压至 `%LOCALAPPDATA%\AudioLink\apm` 并核对文件内容。使用增强无需联网或安装 .NET 8。
 
 ```powershell
 # 若已将 SDK 放到 build.ps1 中约定的 .tools 目录，可直接运行
@@ -99,7 +119,7 @@ Android 在麦克风和双向模式下默认使用普通麦克风，保留之前
 .\tests\local-playback.ps1 -Device '扬声器 (示例音箱)'
 ```
 
-本地签名文件为 `.tools/miclink-local.p12` 和 `.tools/miclink-local.pass`。请私下备份并限制读取权限，勿随安装包分发或提交。升级安装需要沿用相同签名。产物目录只分发 exe、apk 和使用说明。
+本地签名文件为 `.tools/miclink-local.p12` 和 `.tools/miclink-local.pass`。请私下备份并限制读取权限，勿随安装包分发或提交。升级安装需要沿用相同签名。产物目录分发 EXE、APK、中英文使用说明和第三方许可。
 
 - `windows/` 包含收发、WASAPI 回环采集、音频输出和 WinForms 界面。
 - `android/` 包含手机界面、发现、前台服务和传输代码。
