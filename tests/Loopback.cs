@@ -16,6 +16,22 @@ namespace MicLink
             try { Run(args); }
             catch(Exception ex) { Console.Error.WriteLine(ex); Environment.ExitCode=1; }
         }
+        static int ExpectedEnhancedPeak(byte[] packet)
+        {
+            var pcm=new byte[WaveSink.FrameBytes];
+            using(var apm=new WebRtcApm(true,1,true,false))
+            {
+                for(int i=0;i<50;i++)
+                {
+                    Buffer.BlockCopy(packet,1,pcm,0,pcm.Length);
+                    apm.Capture(pcm);
+                }
+            }
+            int peak=0;
+            for(int k=0;k<pcm.Length;k+=2)
+                peak=Math.Max(peak,Math.Abs((int)BitConverter.ToInt16(pcm,k)));
+            return peak;
+        }
         static void Run(string[] args)
         {
             var example=new DisconnectNotice("Phone",new TimeSpan(1,2,3,4),new DateTime(2026,12,21,9,8,7));
@@ -85,18 +101,22 @@ namespace MicLink
                             int sample=(int)(1500*Math.Sin(2*Math.PI*1000*k/48000));
                             frame[2*k+1]=(byte)sample;frame[2*k+2]=(byte)(sample>>8);
                         }
+                        int enhanced=ExpectedEnhancedPeak(frame);
+                        Expect(enhanced!=1500,"Need distinct processed and raw levels");
                         for(int j=1;j<=100;j++)
                         {
                             if(j==1 || j==51)
                                 pc.Enhancement=new SpeechOptions(j==1,true,1,true,false);
                             ssl.Write(frame,0,frame.Length);
                             if(j%25==0) Expect(ssl.ReadByte()==2,"Missing heartbeat");
+                            if(j==50) Expect(pc.Level==enhanced,"Mic meter must match processed PCM");
                             // On reconnect simulate delivery in ten-frame batches.
                             if(pass!=1) Thread.Sleep(10);
                             else if(j%10==0) Thread.Sleep(100);
                         }
                         Expect(pc.SpeechWarning=="","Enhanced receiver failed");
-                        Expect(pc.Level==1500 && pc.Frames==100,"PCM integrity");
+                        Expect(pc.Level==1500 && pc.Frames==100,"Raw PCM after bypass");
+                        Console.WriteLine("Mic meter enhanced "+enhanced+", bypass "+pc.Level);
                         if(pass==1) Expect(pc.MaxGapMs>=80 && pc.Drops==0,"Burst delivery");
                         Console.WriteLine("Stream pass "+pass+" OK, drops "+pc.Drops+", max gap "+pc.MaxGapMs+" ms");
                         beforeEnd=DateTime.Now;

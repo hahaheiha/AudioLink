@@ -476,18 +476,19 @@ namespace MicLink
                 if(previous>=0 && now-previous>MaxGapMs) MaxGapMs=(int)(now-previous);
                 previous=now;
                 if(!Authorized(token)) {if(sendAcks) ssl.WriteByte(3);return;}
+                var fx=Enhancement;
+                speech.Process(frame,fx,Muted);
+                // Meter the same processed PCM that is queued for the mic output.
                 int peak=0;
                 for(int k=0;k<frame.Length;k+=2)
                 {
                     int value=(short)(frame[k]|(frame[k+1]<<8));
                     peak=Math.Max(peak,Math.Abs(value));
                 }
-                Level=peak;
-                var fx=Enhancement;
-                speech.Process(frame,fx,Muted);
                 SpeechWarning=speech.Warning!=""?speech.Warning:
                     fx.Enabled && fx.Echo && PhoneFailed?"手机回声消除不可用，未消除回声。":"";
-                if(!sink.Write(frame)) Drops++;
+                if(sink.Write(frame)) Level=peak;
+                else Drops++;
                 if(++Frames%25==0 && sendAcks) ssl.WriteByte(2);
             }
         }

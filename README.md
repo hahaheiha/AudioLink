@@ -1,10 +1,10 @@
 # AudioLink
 
-[English](README.en.md) · [下载最新版](https://github.com/hahaheiha/AudioLink/releases/latest) · [使用说明](dist/1.7.1/使用说明.txt)
+[English](README.en.md) · [下载最新版](https://github.com/hahaheiha/AudioLink/releases/latest) · [使用说明](dist/1.7.2/使用说明.txt)
 
 把安卓手机当作 Windows 电脑的无线麦克风、扬声器，或同时使用两者。音频在局域网内传输，无需注册账号。
 
-**快速开始**　下载 [AudioLink.exe](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.exe) 在电脑运行，在手机上安装 [AudioLink.apk](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.apk)。请使用同一发行包中的 EXE 和 APK。Windows 1.7.1 沿用 Android 1.7.0。已装 1.7.0 的手机无需重装。升级前先右键托盘图标退出旧版，手机可直接覆盖安装同一签名的 APK。
+**快速开始**　下载 [AudioLink.exe](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.exe) 在电脑运行，在手机上安装 [AudioLink.apk](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.apk)。请使用同一发行包中的 EXE 和 APK。Windows 1.7.2 沿用 Android 1.7.0。已装 1.7.0 的手机无需重装。升级前先右键托盘图标退出旧版，手机可直接覆盖安装同一签名的 APK。
 
 **切换语言**　在电脑和手机右上角选择「跟随系统」「简体中文」或「English」。两端分别保存设置。默认在中文系统使用简体中文，其他系统使用英文。
 
@@ -67,7 +67,7 @@ Android 在麦克风和双向模式下默认使用普通麦克风，保留之前
 
 系统通话语音使用 Android 自带的回声处理，开关不控制系统音效。手机端的 WebRTC 回声消除需要 ARM64 或 x86-64 及兼容的原生库环境。若加载失败，界面提示未消除回声，传音和其他增强继续工作。
 
-增强只作用于手机发往电脑的麦克风声音。关闭总开关即可对比原声。
+Windows 主窗口的「手机麦克风」音量条显示语音增强和静音处理后送往所选输出设备的音量。手机上的麦克风音量条显示发给电脑的音量。
 
 ## 运行环境
 

@@ -11,7 +11,7 @@ function Invoke-Checked {
     & $Tool @Arguments
     if ($LASTEXITCODE -ne 0) { throw "$Tool failed ($LASTEXITCODE)" }
 }
-$dist="dist\1.7.1"
+$dist="dist\1.7.2"
 New-Item -ItemType Directory -Force build,$dist | Out-Null
 Add-Type -AssemblyName System.Drawing
 $bitmap=[Drawing.Bitmap]::new(64,64)
