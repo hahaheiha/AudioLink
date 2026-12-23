@@ -453,7 +453,7 @@ namespace MicLink
             var frame=new byte[WaveSink.FrameBytes];
             var arrival=System.Diagnostics.Stopwatch.StartNew();
             long previous=-1;
-            using(var speech=sink==null?null:new Speech(approvedOutput,approvedSource,UsesPcEcho))
+            using(var speech=sink==null?null:new Speech(approvedOutput,UsesPcEcho))
             while(!closing)
             {
                 int type=ssl.ReadByte();
@@ -483,8 +483,8 @@ namespace MicLink
                     peak=Math.Max(peak,Math.Abs(value));
                 }
                 Level=peak;
-                speech.Process(frame,Enhancement,Muted);
                 var fx=Enhancement;
+                speech.Process(frame,fx,Muted);
                 SpeechWarning=speech.Warning!=""?speech.Warning:
                     fx.Enabled && fx.Echo && PhoneFailed?"手机回声消除不可用，未消除回声。":"";
                 if(!sink.Write(frame)) Drops++;

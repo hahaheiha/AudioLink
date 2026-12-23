@@ -1,12 +1,12 @@
 # AudioLink
 
-[简体中文](README.md) · [Latest release](https://github.com/hahaheiha/AudioLink/releases/latest) · [User guide](dist/1.7.0/Guide.txt)
+[简体中文](README.md) · [Latest release](https://github.com/hahaheiha/AudioLink/releases/latest) · [User guide](dist/1.7.1/Guide.txt)
 
 Stream audio between an Android phone and a Windows PC on the same local network. Use the phone as a microphone, a speaker, or both at once. No account or cloud service is required.
 
 ## Quick start
 
-1. Download [AudioLink.exe](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.exe) for Windows 10 or 11 with .NET Framework 4.8. Install [AudioLink.apk](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.apk) on Android 8 or later. Use the EXE and APK from the same release. Version 1.7.0 uses the `AL2` protocol for discovery and connection setup, so update both devices together.
+1. Download [AudioLink.exe](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.exe) for Windows 10 or 11 with .NET Framework 4.8. Install [AudioLink.apk](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.apk) on Android 8 or later. Use the EXE and APK from the same release. Windows 1.7.1 uses the Android 1.7.0 app and the `AL2` protocol. If you already have Android 1.7.0, update just the EXE.
 2. Connect both devices to the same trusted network. Open the apps and choose a mode on the phone.
 3. Tap the PC name. Match the six digits, review the selected devices and click **Allow connection** on the PC.
 4. To switch languages, use the control at the top right of either app. **System** selects Simplified Chinese on Chinese systems and English elsewhere. Each device remembers its own setting.
@@ -39,7 +39,7 @@ Turn echo cancellation off with headphones. With Standard mic, enable Echo cance
 
 In Both mode, send game and team chat audio to the selected playback device. Use Mute PC audio to avoid a second speaker. The phone uses the audio accepted by its player to cancel echo before uploading the mic signal. Check for confirmation in Voice FX.
 
-In mic-only mode, select the PC speakers before connecting. Windows uses their local mix and sends no playback audio to the phone. Speaker-only mode needs no echo processing.
+In mic-only mode with Standard mic, open Voice FX and enable Echo cancellation. PC echo reference follows the Windows default playback device. If a game or calling app overrides that default, select its actual speakers here. You can switch during a call. AudioLink remembers your choice, warns if the device disconnects, and resumes when it returns. This setting is independent of the audio shared with the phone. The reference stays on the PC.
 
 Voice call mode leaves echo control to Android, independent of the app switch. Phone echo cancellation requires ARM64 or x86-64 with compatible native libraries. If loading fails, an alert appears and audio continues without echo cancellation.
 

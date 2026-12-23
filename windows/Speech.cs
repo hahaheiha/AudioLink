@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 
 namespace MicLink
 {
@@ -9,20 +10,34 @@ namespace MicLink
         public static readonly SpeechOptions Default=new SpeechOptions(false,true,1,true,false);
         public readonly bool Enabled,Noise,Gain,Echo;
         public readonly int Level;
-        public SpeechOptions(bool enabled,bool noise,int level,bool gain,bool echo)
+        // Empty ID follows the default multimedia endpoint. A pinned device never
+        // silently falls back to another speaker, even if its numeric index changes.
+        public readonly string ReferenceId;
+        public readonly Endpoint Reference;
+        public SpeechOptions(bool enabled,bool noise,int level,bool gain,bool echo,string referenceId="",Endpoint reference=null)
         {
             Enabled=enabled && (noise || gain || echo);
+            ReferenceId=referenceId;
+            Reference=reference;
             Noise=noise;Level=level>=0 && level<=2?level:1;Gain=gain;Echo=echo;
+        }
+        public SpeechOptions Resolve(Endpoint output,List<Endpoint> devices,string defaultId)
+        {
+            string id=ReferenceId==""?defaultId:ReferenceId;
+            var device=devices.Find(d=>CanReference(output,d) &&
+                String.Equals(d.DeviceId,id,StringComparison.OrdinalIgnoreCase));
+            if(device==null?Reference==null:device.Same(Reference) && device.Name==Reference.Name) return this;
+            return new SpeechOptions(Enabled,Noise,Level,Gain,Echo,ReferenceId,device);
         }
         public static SpeechOptions Load(string file)
         {
             try
             {
-                var s=File.ReadAllText(file).Trim().Split(',');
+                var s=File.ReadAllText(file).Trim().Split(new[]{','},6);
                 int level;
-                if(s.Length!=5 || !Int32.TryParse(s[2],out level) || level<0 || level>2) return Default;
+                if(s.Length<5 || !Int32.TryParse(s[2],out level) || level<0 || level>2) return Default;
                 for(int i=0;i<5;i++) if(i!=2 && s[i]!="0" && s[i]!="1") return Default;
-                return new SpeechOptions(s[0]=="1",s[1]=="1",level,s[3]=="1",s[4]=="1");
+                return new SpeechOptions(s[0]=="1",s[1]=="1",level,s[3]=="1",s[4]=="1",s.Length==6?s[5]:"");
             }
             catch(IOException) {return Default;}
             catch(UnauthorizedAccessException) {return Default;}
@@ -32,7 +47,7 @@ namespace MicLink
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(file));
-                File.WriteAllText(file,String.Join(",",Enabled?1:0,Noise?1:0,Level,Gain?1:0,Echo?1:0));
+                File.WriteAllText(file,String.Join(",",Enabled?1:0,Noise?1:0,Level,Gain?1:0,Echo?1:0,ReferenceId));
                 return true;
             }
             catch(IOException) {return false;}
@@ -45,9 +60,11 @@ namespace MicLink
         }
     }
 
+    interface IRenderReference : IDisposable { float[] Next(); }
+
     // Only the selected local playback device is used as the echo reference.
     // Keep a bounded FIFO of mono render frames for the 10 ms mic clock.
-    sealed class EchoReference : IDisposable
+    sealed class EchoReference : IRenderReference
     {
         readonly LoopbackSource input;
         readonly float[][] frames=new float[12][];
@@ -84,22 +101,23 @@ namespace MicLink
 
     sealed class Speech : IDisposable
     {
-        readonly Endpoint output,source;
+        readonly Endpoint output;
         readonly bool localEcho;
         WebRtcApm apm;
         SpeechOptions current;
-        EchoReference reference;
+        readonly Func<Endpoint,IRenderReference> open;
+        IRenderReference reference;
         public string Warning {get;private set;}
-        public Speech(Endpoint output,Endpoint source,bool localEcho=true)
+        public Speech(Endpoint output,bool localEcho=true,Func<Endpoint,IRenderReference> factory=null)
         {
-            this.output=output;this.source=source;this.localEcho=localEcho;Warning="";
+            open=factory??(device=>new EchoReference(device));
+            this.output=output;this.localEcho=localEcho;Warning="";
         }
 
-        static bool TryReference(Endpoint output,Endpoint source,out EchoReference reference)
+        bool TryReference(Endpoint source)
         {
-            reference=null;
             if(!SpeechOptions.CanReference(output,source)) return false;
-            try {reference=new EchoReference(source);return true;}
+            try {reference=open(source);return true;}
             catch(Exception) {return false;}
         }
         void Configure(SpeechOptions options,bool skipEcho)
@@ -108,7 +126,7 @@ namespace MicLink
             current=options;
             Warning="";
             if(!options.Enabled) return;
-            if(localEcho && options.Echo && (skipEcho || !TryReference(output,source,out reference)))
+            if(localEcho && options.Echo && (skipEcho || !TryReference(options.Reference)))
                 Warning="回声消除不可用，请检查电脑播放设备。";
             if(options.Noise || options.Gain || reference!=null)
                 apm=new WebRtcApm(options.Noise,options.Level,options.Gain,reference!=null);

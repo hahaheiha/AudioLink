@@ -6,8 +6,8 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("AudioLink")]
 [assembly: AssemblyProduct("AudioLink")]
-[assembly: AssemblyVersion("1.7.0.0")]
-[assembly: AssemblyFileVersion("1.7.0.0")]
+[assembly: AssemblyVersion("1.7.1.0")]
+[assembly: AssemblyFileVersion("1.7.1.0")]
 
 namespace MicLink
 {
@@ -25,6 +25,7 @@ namespace MicLink
         readonly Label status,peer,route,phones,addresses,details;
         readonly Button stop,mute,refresh,quietSpeaker,speechButton;
         readonly string speechFile;
+        readonly System.Diagnostics.Stopwatch echoPoll=new System.Diagnostics.Stopwatch();
         readonly NotifyIcon tray=new NotifyIcon();
         readonly ContextMenuStrip trayMenu=new ContextMenuStrip();
         readonly ToolStripMenuItem trayMute=new ToolStripMenuItem("静音");
@@ -189,7 +190,7 @@ namespace MicLink
         void RefreshLanguage()
         {
             ApplyLanguage();
-            Text="AudioLink 1.7.0  ·  "+Lang.T("无线音频");
+            Text="AudioLink 1.7.1  ·  "+Lang.T("无线音频");
             language.Items[0]=Lang.T("跟随系统");
             language.SelectedIndex=Lang.Choice;
             TranslateMenu(trayMenu.Items);
@@ -339,6 +340,7 @@ namespace MicLink
             if(index<0) {server.Output=null;UpdateRoute();}
             list.RemoveAll(d=>String.IsNullOrEmpty(d.DeviceId));
             string key=LoopbackSource.DefaultId();
+            server.Enhancement=server.Enhancement.Resolve(server.Output,list,key);
             sources.Items.Clear();
             sources.Items.AddRange(list.ToArray());
             int shared=list.FindIndex(d=>d.Same(source));
@@ -360,6 +362,16 @@ namespace MicLink
                     ended.Summary+Environment.NewLine+ended.Peer,ToolTipIcon.Info);
             }
             bool live=server.Streaming;
+            // Resolve playback devices on the UI thread, never on the 10 ms PCM path.
+            // The timer also runs while minimized. A changed ID publishes a fresh
+            // snapshot, which the mic reader picks up on the next frame.
+            var fx=server.Enhancement;
+            if(!live || !server.UsesPcEcho || !fx.Enabled || !fx.Echo) echoPoll.Reset();
+            else if(!echoPoll.IsRunning || echoPoll.ElapsedMilliseconds>=1000)
+            {
+                echoPoll.Restart();
+                server.Enhancement=fx.Resolve(server.Output,WaveSink.Devices(),LoopbackSource.DefaultId());
+            }
             if(awake!=live)
             {
                 // Keep the PC working while streaming, without keeping its display lit.

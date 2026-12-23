@@ -41,6 +41,49 @@ namespace MicLink
             }
             return 10*Math.Log10(after/before);
         }
+        sealed class SimulatedSpeaker : IRenderReference
+        {
+            public bool Closed;
+            public float[] Next() {return null;}
+            public void Dispose() {Closed=true;}
+        }
+        static void Switching(Endpoint cable,Endpoint realtek)
+        {
+            var halo=new Endpoint(2,"Halo Soundbar","halo");
+            var devices=new System.Collections.Generic.List<Endpoint>{cable,realtek,halo};
+            var auto=new SpeechOptions(true,true,1,true,true);
+            var selected=auto.Resolve(cable,devices,realtek.DeviceId);
+            var pcm=new byte[960];
+            Endpoint active=null;
+            SimulatedSpeaker current=null;
+            int opens=0;
+            using(var speech=new Speech(cable,true,device=>{
+                if(current!=null) Expect(current.Closed,"Previous reference not released");
+                opens++;active=device;return current=new SimulatedSpeaker();
+            }))
+            {
+                speech.Process(pcm,selected,false);
+                Expect(active==realtek && speech.Warning=="","Default reference");
+                selected=selected.Resolve(cable,devices,"HALO");
+                speech.Process(pcm,selected,false);
+                Expect(active==halo && opens==2 && speech.Warning=="","Live default switch");
+                speech.Process(pcm,selected.Resolve(cable,devices,"halo"),false);
+                Expect(opens==2,"Unexpected DSP reset");
+                var pin=new SpeechOptions(true,true,1,true,true,realtek.DeviceId).Resolve(cable,devices,"halo");
+                speech.Process(pcm,pin,false);
+                Expect(active==realtek && opens==3 && speech.Warning=="","Manual override");
+                devices.Remove(realtek);
+                pin=pin.Resolve(cable,devices,"halo");
+                speech.Process(pcm,pin,false);
+                Expect(pin.Reference==null && current.Closed && speech.Warning!="","Missing pinned device");
+                devices.Add(new Endpoint(7,"Reconnected",realtek.DeviceId));
+                speech.Process(pcm,pin.Resolve(cable,devices,"halo"),false);
+                Expect(active.Id==7 && opens==4 && speech.Warning=="","Pinned endpoint restored by stable ID");
+                Expect(auto.Resolve(cable,devices,cable.DeviceId).Reference==null,"Virtual feedback guard");
+            }
+            Expect(current.Closed,"Reference leak");
+            Console.WriteLine("Simulated Realtek / Halo switch, manual override, unplug and reconnect OK");
+        }
         static int Main()
         {
             try
@@ -56,7 +99,8 @@ namespace MicLink
                 Expect(!SpeechOptions.CanReference(cable,cable) && !SpeechOptions.CanReference(speakers,speakers)
                     && SpeechOptions.CanReference(cable,speakers),"Echo route guard");
                 WebRtcApm.WarmUp();
-                using(var pipeline=new Speech(cable,null))
+                Switching(cable,speakers);
+                using(var pipeline=new Speech(cable))
                 {
                     pipeline.Process(pcm,defaults,false);
                     Expect(Convert.ToBase64String(pcm)==Convert.ToBase64String(raw),"Raw path");
@@ -70,7 +114,7 @@ namespace MicLink
                     pipeline.Process(pcm,defaults,false);
                     Expect(Convert.ToBase64String(pcm)==Convert.ToBase64String(raw),"Return to dry PCM");
                 }
-                using(var remote=new Speech(cable,null,false))
+                using(var remote=new Speech(cable,false))
                 {
                     raw.CopyTo(pcm,0);
                     remote.Process(pcm,new SpeechOptions(true,false,1,false,true),false);

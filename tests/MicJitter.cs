@@ -71,7 +71,7 @@ namespace MicLink
             };
             var options=new SpeechOptions(enhanced,true,1,true,false);
             var processed=new byte[tone.Length];
-            using(var speech=new Speech(cable,null))
+            using(var speech=new Speech(cable))
             using(var capture=new LoopbackSource(cable))
             using(var sink=new WaveSink(cable.Id))
             {

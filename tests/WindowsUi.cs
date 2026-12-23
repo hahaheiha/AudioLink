@@ -42,9 +42,9 @@ namespace MicLink
                 }
             }
         }
-        [STAThread] static int Main()
+        [STAThread] static int Main(string[] args)
         {
-            try { Test(); return 0; }
+            try { Test(args.Length==1 && args[0]=="--speech-only"); return 0; }
             catch(Exception e) { Console.Error.WriteLine(e);return 1; }
         }
         static void CloseWith(App form,Action<ClosePrompt> respond)
@@ -82,7 +82,25 @@ namespace MicLink
                         levels[1].Checked=true;
                         controls[3].Checked=true;
                         if(!server.Enhancement.Echo) throw new Exception("Echo selection");
+                        var choice=dialog.Controls.OfType<ComboBox>().Single();
+                        if(!choice.Enabled || choice.SelectedIndex!=0) throw new Exception("Expected follow Windows");
+                        var shared=server.Source;
+                        Snap(dialog,"echo-auto"+suffix);
+                        var other=choice.Items.OfType<Endpoint>().FirstOrDefault(d=>!d.Same(shared));
+                        if(other!=null)
+                        {
+                            choice.SelectedItem=other;
+                            if(server.Source!=shared || server.Enhancement.ReferenceId!=other.DeviceId ||
+                               !other.Same(server.Enhancement.Reference)) throw new Exception("Independent reference");
+                            var prefs=System.IO.Path.GetFullPath("build/reference-test.txt");
+                            if(!server.Enhancement.Save(prefs) || SpeechOptions.Load(prefs).ReferenceId!=other.DeviceId)
+                                throw new Exception("Pinned reference not saved");
+                            Snap(dialog,"echo-manual"+suffix);
+                            choice.SelectedIndex=0;
+                            if(server.Enhancement.ReferenceId!="" || server.Source!=shared) throw new Exception("Clear override");
+                        }
                         controls[3].Checked=false;
+                        if(choice.Enabled) throw new Exception("Selector while echo disabled");
                     }
                     Snap(dialog,"enhancement"+suffix);
                 }
@@ -92,7 +110,7 @@ namespace MicLink
             form.ShowSpeech();
             if(failed!=null) throw failed;
         }
-        static void Test()
+        static void Test(bool speechOnly)
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -127,6 +145,11 @@ namespace MicLink
                 Snap(form,"main-en");
                 CheckSpeech(form,pc,true,"-en");
                 CheckSpeech(form,pc,false,"-off");
+                if(speechOnly)
+                {
+                    Console.WriteLine("Speech UI, independent reference, persistence, ZH/EN and 4 DPI scales OK");
+                    return;
+                }
                 var heading=form.Controls.OfType<Label>().Single(l=>l.Text.StartsWith("Phone mic  "));
                 if(heading.PreferredWidth>heading.Width+2)
                     throw new Exception("Mic heading clipped");
