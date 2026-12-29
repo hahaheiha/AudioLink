@@ -6,8 +6,8 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("AudioLink")]
 [assembly: AssemblyProduct("AudioLink")]
-[assembly: AssemblyVersion("1.8.2.0")]
-[assembly: AssemblyFileVersion("1.8.2.0")]
+[assembly: AssemblyVersion("1.8.3.0")]
+[assembly: AssemblyFileVersion("1.8.3.0")]
 
 namespace MicLink
 {
@@ -68,7 +68,7 @@ namespace MicLink
             }
             catch(System.Net.Sockets.SocketException ex)
             {
-                MessageBox.Show(ex.ErrorCode==10048?Lang.T("端口已被占用。请检查系统托盘，或先退出旧版 MicLink 或 AudioLink。"):ex.Message,
+                MessageBox.Show(ex.ErrorCode==10048?Lang.T("TCP 端口 43961 已被占用。请检查系统托盘是否已有 AudioLink 运行。如果旧版已退出且用过 USB 直连，请在没有其他调试任务时重启 ADB 服务。"):ex.Message,
                     Lang.T("AudioLink 无法启动"),MessageBoxButtons.OK,MessageBoxIcon.Information);
             }
             catch(Exception e) { MessageBox.Show(e.Message,Lang.T("AudioLink 启动失败"),MessageBoxButtons.OK,MessageBoxIcon.Error); }
@@ -258,7 +258,7 @@ namespace MicLink
         void RefreshLanguage()
         {
             ApplyLanguage();
-            Text="AudioLink 1.8.2  ·  "+Lang.T("局域网与 USB 传音");
+            Text="AudioLink 1.8.3  ·  "+Lang.T("局域网与 USB 传音");
             language.Items[0]=Lang.T("跟随系统");
             language.SelectedIndex=Lang.Choice;
             TranslateMenu(trayMenu.Items);

@@ -54,7 +54,7 @@ namespace MicLink
                 case "静音": return "Mute";
                 case "暂停共享声音": return "Pause sharing";
                 case "断开连接": return "Disconnect";
-                case "端口已被占用。请检查系统托盘，或先退出旧版 MicLink 或 AudioLink。": return "Port in use. Check the system tray and quit any other copy of AudioLink or MicLink.";
+                case "TCP 端口 43961 已被占用。请检查系统托盘是否已有 AudioLink 运行。如果旧版已退出且用过 USB 直连，请在没有其他调试任务时重启 ADB 服务。": return "TCP port 43961 is busy. Check the tray for AudioLink. If a previous copy has exited after using USB direct, restart the ADB server when no other debugging tasks are active.";
                 case "AudioLink 无法启动": return "AudioLink cannot start";
                 case "AudioLink 启动失败": return "AudioLink failed to start";
                 case "局域网与 USB 传音": return "LAN and USB audio";

@@ -1,4 +1,7 @@
 using System;
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
 
 namespace MicLink
 {
@@ -8,8 +11,56 @@ namespace MicLink
         {
             if(!value) throw new Exception("USB bridge check failed at line "+line);
         }
+        // Simulate a long-lived adb server spawned with redirected output.
+        // The TCP listener and discovery port must be reusable before this child exits.
+        static void CheckRestart()
+        {
+            var start=new ProcessStartInfo(typeof(UsbTest).Assembly.Location,"--hold") {
+                UseShellExecute=false,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden,
+                RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true
+            };
+            using(var child=new Process {StartInfo=start})
+            {
+                bool started=false;
+                try
+                {
+                    using(var pc=new Receiver())
+                    {
+                        Expect(pc.Discoverable);
+                        started=child.Start();
+                        Expect(child.StandardOutput.ReadLine()=="ready");
+                    }
+                    var tcp=new TcpListener(IPAddress.Loopback,Receiver.Port);
+                    try
+                    {
+                        int failures=0;
+                        try {tcp.Start();}
+                        catch(SocketException e) {Console.WriteLine("TCP bind failed "+e.ErrorCode);failures++;}
+                        try {using(var udp=new UdpClient(new IPEndPoint(IPAddress.Loopback,Receiver.Port))) Expect(!child.HasExited);}
+                        catch(SocketException e) {Console.WriteLine("UDP bind failed "+e.ErrorCode);failures++;}
+                        Expect(failures==0);
+                    }
+                    finally {tcp.Stop();}
+                }
+                finally
+                {
+                    if(started)
+                    {
+                        child.StandardInput.Close();
+                        Expect(child.WaitForExit(4000));
+                    }
+                }
+            }
+            Console.WriteLine("TCP and UDP reusable while child process is alive");
+        }
         static void Main(string[] args)
         {
+            if(args.Length==1 && args[0]=="--hold")
+            {
+                Console.WriteLine("ready");
+                Console.ReadLine();
+                return;
+            }
             // Exercise the actual background process runner without a connected phone.
             if(args.Length>0 && (args[0]=="-d" || args[0]=="devices"))
             {
@@ -20,6 +71,12 @@ namespace MicLink
                     case "-d reverse --list":Console.WriteLine("UsbFfs tcp:43963 tcp:43961");return;
                     default:throw new Exception("Unexpected ADB operation");
                 }
+            }
+            try {CheckRestart();}
+            catch(Exception error) {
+                Console.Error.WriteLine(error.GetType().Name+" "+error.Message+" "+error.StackTrace);
+                Environment.ExitCode=1;
+                return;
             }
             using(var bridge=new UsbBridge(()=>false))
             {

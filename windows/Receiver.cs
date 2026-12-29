@@ -145,6 +145,16 @@ namespace MicLink
             }
             return names.ToArray();
         }
+        // Framework socket handles can be inherited by adb and its long-lived server.
+        // Keep each socket private before starting any child or handing off a client.
+        [System.Runtime.InteropServices.DllImport("kernel32.dll",SetLastError=true)]
+        static extern bool SetHandleInformation(IntPtr handle,uint mask,uint flags);
+        static bool MakePrivate(Socket socket)
+        {
+            const uint Inherit=1;
+            return SetHandleInformation(socket.Handle,Inherit,0);
+        }
+
         public Receiver()
         {
             MuteLocal=RestoreLocal=true;
@@ -154,15 +164,29 @@ namespace MicLink
                 using(var generated=req.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1),DateTimeOffset.UtcNow.AddYears(1)))
                     cert=new X509Certificate2(generated.Export(X509ContentType.Pfx));
             }
-            listener.Start(8);
-            ThreadPool.QueueUserWorkItem(Accept);
             try
             {
-                discovery=new UdpClient(new IPEndPoint(BindAddress,Port));
-                discovery.EnableBroadcast=true;
-                ThreadPool.QueueUserWorkItem(Discover);
+                if(!MakePrivate(listener.Server)) throw new System.ComponentModel.Win32Exception();
+                listener.Start(8);
+                try
+                {
+                    discovery=new UdpClient(new IPEndPoint(BindAddress,Port));
+                    if(!MakePrivate(discovery.Client)) throw new System.ComponentModel.Win32Exception();
+                    discovery.EnableBroadcast=true;
+                }
+                catch(SocketException)
+                {
+                    if(discovery!=null) discovery.Close();
+                    discovery=null;
+                }
             }
-            catch(SocketException) { discovery=null; }
+            catch
+            {
+                Dispose();
+                throw;
+            }
+            ThreadPool.QueueUserWorkItem(Accept);
+            if(discovery!=null) ThreadPool.QueueUserWorkItem(Discover);
         }
         static string Clean(string value)
         {
@@ -225,6 +249,7 @@ namespace MicLink
                 try
                 {
                     var client=listener.AcceptTcpClient();
+                    if(!MakePrivate(client.Client)) {client.Close();continue;}
                     if(Interlocked.Increment(ref clients)>8) {client.Close(); Interlocked.Decrement(ref clients);continue;}
                     ThreadPool.QueueUserWorkItem(Handle,client);
                 }
