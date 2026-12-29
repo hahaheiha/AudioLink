@@ -4,7 +4,7 @@
 
 ## 安装与配对
 
-下载 [AudioLink.exe](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.exe) 在电脑运行，在手机上安装 [AudioLink.apk](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.apk)。请使用同一发行包中的 EXE 和 APK。使用 USB 请将两端都升级到 1.8.0。升级前先右键托盘图标退出旧版，手机可直接覆盖安装同一签名的 APK。
+下载 [AudioLink.exe](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.exe) 在电脑运行，在手机上安装 [AudioLink.apk](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.apk)。请使用同一发行包中的 EXE 和 APK。升级前先右键托盘图标退出旧版，手机可直接覆盖安装同一签名的 APK。
 
 手机和电脑连接同一可信局域网，或按照下方 USB 步骤连接。在手机上选择传音模式和连接方式。电脑配对弹窗会展示共享方向、设备和六位核对码。检查后点一次「允许连接」。要换模式或设备，先断开再重连。
 
@@ -18,13 +18,17 @@
 
 ## USB
 
-**USB 网络共享**　用支持数据传输的线连接手机与电脑。在手机系统设置开启「USB 网络共享」，回到 AudioLink 选「USB 共享」，点选电脑。若已在用手机给电脑上网，可直接点选带 USB 标记的电脑。无需安装 ADB。搜不到时，在电脑点「USB 连接」查看 USB IPv4 地址，在手机手动输入，或在电脑点「搜索手机」。检查 Windows 防火墙是否允许此可信网络上的 AudioLink。部分机型可能隐藏共享网卡，此时建议使用 ADB。
+**网络连接**　同一局域网和 USB 网络共享共用一个设备列表。已开启共享时，直接点带「USB 共享」标记的电脑。若还没开启，用数据线连接，在手机点「打开网络共享设置」，开启 USB 网络共享。无需勾选电脑端的「USB 直连」。
 
-**USB 调试（ADB）**　适合电脑继续用网线或 Wi-Fi 上网。无需开启网络共享，也无需两端连接同一局域网。
+搜不到电脑时，可在电脑点「搜索手机」，或把电脑主窗口中 USB 标记旁的 IPv4 地址填到手机「手动连接」。检查 Windows 防火墙是否允许此可信网络上的 AudioLink。部分机型可能隐藏共享网卡，这时建议改用 USB 直连。
 
-1. 在手机的开发者选项中打开 USB 调试，用数据线连接电脑。仅在自己的可信电脑上允许调试授权。
-2. 电脑点「USB 连接」。若没有 adb.exe，下载并解压 Google 官方 [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools)，选择其中的 adb.exe。核对路径后点「启用 ADB」，等到「USB 已就绪」。
-3. 在手机选「USB 调试」→「通过 USB 调试连接」，核对配对码后在电脑允许连接。同时只接一台调试手机。关闭设置窗口或最小化到托盘后转发继续，退出软件后再次使用需要重新启用。更换手机时先停止 ADB。用完如无需调试，可在手机关闭 USB 调试或撤销授权。
+**USB 直连**　适合电脑继续用网线或 Wi-Fi 上网。无需开启网络共享。
+
+1. 用数据线连接电脑，手机开启开发者选项里的 USB 调试。仅授权可信电脑。
+2. 在 Windows 主窗口勾选「USB 直连」。AudioLink 自动查找 ADB、检测手机并设置转发。若出现安装引导，下载并解压 Google 官方 [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools)，选择其中的 adb.exe。
+3. 在手机选择「USB 直连」→「连接电脑」，核对配对码后在电脑允许连接。一次只接一台调试手机。
+
+Windows 会记住开关和工具路径，下次启动自动恢复。取消勾选会停止当前直连，网络连接仍可用。更换手机时请重新勾选。退出软件会尝试清理本次建立的转发。无需调试时可在手机关闭 USB 调试或撤销授权。
 
 **流量与延迟**　48 kHz、16 位 PCM 的麦克风、扬声器、双向有效载荷分别为 0.768、1.536、2.304 Mbps，另有协议开销。音频在 USB 本地链路传输。开启网络共享后，Windows 可能通过手机上网，游戏、下载和系统更新可能消耗移动流量并影响延迟。AudioLink 不修改系统网络优先级。
 

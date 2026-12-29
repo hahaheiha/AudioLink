@@ -4,7 +4,7 @@
 
 ## Quick start
 
-1. Download [AudioLink.exe](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.exe) for Windows 10 or 11 with .NET Framework 4.8. Install [AudioLink.apk](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.apk) on Android 8 or later. Use the EXE and APK from the same release. Update both apps to 1.8.0 for USB support.
+1. Download [AudioLink.exe](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.exe) for Windows 10 or 11 with .NET Framework 4.8. Install [AudioLink.apk](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.apk) on Android 8 or later. Use the EXE and APK from the same release.
 2. Join the same trusted network or follow the USB instructions below. Open the apps and choose a mode on the phone.
 3. Select your connection on the phone. Match the six digits, review the selected devices and click **Allow connection** on the PC.
 4. To switch languages, use the control at the top right of either app. **System** selects Simplified Chinese on Chinese systems and English elsewhere. Each device remembers its own setting.
@@ -17,13 +17,17 @@
 
 ## USB
 
-**USB tethering**　Connect a data cable and turn on USB tethering in Android settings. Select USB tether in AudioLink and tap the PC. If you already tether, tap the entry marked USB. No ADB installation is needed. If discovery fails, open USB setup on Windows and enter the USB IPv4 address on your phone, or search from the PC. Check the firewall on this trusted network. If Android hides the tethering adapter, use ADB.
+**Network**　LAN and USB tethering share a single list. If tethering is active, select the PC labeled USB tether. Otherwise connect a data cable and tap Open tethering settings on the phone to enable USB tethering. Leave USB direct off for tethering.
 
-**USB debugging (ADB)**　Use this to keep your PC on Ethernet or Wi-Fi. No shared network or tethering is required.
+If discovery fails, click Scan on Windows, or enter the IPv4 address marked USB on the PC in the phone's manual connection field. Check the Windows firewall on this trusted network. If Android hides the tethering adapter, try USB direct.
 
-1. Enable USB debugging under Developer options. Connect a data cable. Only authorize a trusted PC.
-2. Open USB setup on the PC. If adb.exe is missing, download and extract Google's [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) and select adb.exe. Check the path, click Enable ADB and wait for USB ready.
-3. Select USB ADB on the phone, tap Connect via USB (ADB), compare the codes and approve on the PC. Connect only one USB debugging device. Forwarding stays active in the tray. Enable it again after restarting AudioLink. Stop ADB before switching phones. Disable debugging or revoke authorization on the phone when no longer needed.
+**USB direct**　Keep your PC on Ethernet or Wi-Fi without tethering.
+
+1. Connect a data cable. Enable USB debugging under Developer options on the phone. Only authorize a trusted PC.
+2. Check USB direct on Windows. AudioLink looks for ADB, detects the phone and sets up forwarding. If prompted, download and extract Google's [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) and select adb.exe.
+3. Select USB direct on the phone, tap Connect to PC, compare the pairing codes and approve on the PC. Connect one USB debugging device at a time.
+
+Windows remembers the switch and tool path across restarts. Turning the switch off stops the direct session and leaves network connections available. Toggle it off and on when switching phones. AudioLink tries to remove its own forwarding rule when you quit. Disable debugging or revoke authorization on the phone when no longer needed.
 
 **Traffic and latency**　At 48 kHz, 16-bit PCM uses 0.768 Mbps for the mic, 1.536 Mbps for stereo playback and 2.304 Mbps for both, plus protocol overhead. Audio stays on the local USB link. With tethering, Windows may use the phone for internet access. Games, downloads and updates can consume mobile data and affect latency. AudioLink leaves system network priorities unchanged.
 

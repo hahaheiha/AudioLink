@@ -13,10 +13,10 @@ public final class MicService extends Service {
     static final String LANGUAGE="io.miclink.LANGUAGE";
     static final String CHANNEL="transmission";
     static volatile boolean running, live, muted, silenced;
-    static volatile int mode=Link.MIC, speakerPeak,transport;
+    static volatile int mode=Link.MIC, speakerPeak;
+    private static volatile Transport transport=Transport.LAN;
     static String destination() {
-        if (transport==Link.USB_ADB) return "USB · ADB";
-        return transport==Link.USB_NET?"USB · "+host:host;
+        return Lang.t(transport.label)+(transport==Transport.DIRECT?"":" · "+host);
     }
     static volatile long lastAudio;
     static boolean microphone() { return (mode&Link.MIC)!=0; }
@@ -107,7 +107,8 @@ public final class MicService extends Service {
             } else if (!running) stopSelf();
         } else if (!running && !ending) {
             mode=intent.getIntExtra("mode",Link.MIC);
-            transport=intent.getIntExtra("transport",Link.LAN);
+            transport=(Transport)intent.getSerializableExtra("transport");
+            if (transport==null) {stopSelf();return START_NOT_STICKY;}
             link=new Link(mode,transport);
             running=true;
             preferVoice=intent.getBooleanExtra("voice",false);
@@ -128,7 +129,7 @@ public final class MicService extends Service {
                 cpu=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"AudioLink:audio");
                 cpu.acquire();
                 WifiManager manager=getApplicationContext().getSystemService(WifiManager.class);
-                if (transport==Link.LAN && manager!=null) {
+                if (transport==Transport.LAN && manager!=null) {
                     wifi=manager.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF,"AudioLink:wifi");
                     wifi.acquire();
                 }
@@ -189,9 +190,8 @@ public final class MicService extends Service {
                 live=false;
                 code="";
                 peak=speakerPeak=0;
-                if (++attempts>(connected?50:transport==Link.USB_ADB?8:3)) {
-                    ui.post(() -> finish(transport==Link.USB_ADB?"USB 调试连接失败，请检查电脑端 USB 设置":
-                            transport==Link.USB_NET?"请检查 USB 网络共享、电脑 USB 地址和防火墙":"连接失败，请检查网络和电脑防火墙"));
+                if (++attempts>(connected?50:transport.initialRetries)) {
+                    ui.post(() -> finish(transport.error));
                     return;
                 }
                 retry=attempts;

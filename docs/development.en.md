@@ -36,5 +36,5 @@ The Windows executable is unsigned. The build script creates a local Android sig
 - Drop Wi-Fi briefly, restore the same network and verify that streaming resumes. Stop intentionally and confirm that the microphone is released.
 - Try speaker mode without microphone permission. Check stereo playback, mute, silence and resume.
 - Test both directions with headphones. Muting one direction should leave the other running.
-- Disable Wi-Fi, enable USB tethering and test discovery, manual IPv4 and all three modes. Unplug and check that the session drops without a LAN fallback.
-- Disable tethering and test ADB authorization, pairing, screen lock and a brief unplug/replug. Compare `adb -d reverse --list` before, during and after use to check that pre-existing mappings survive.
+- Disable Wi-Fi, enable USB tethering and check the USB tether label under Network. Test discovery, manual IPv4 and all three modes. Unplug and check that the session drops without a LAN fallback.
+- Disable tethering, check USB direct and test switch persistence, ADB authorization, pairing, screen lock and a brief unplug/replug. Compare `adb -d reverse --list` before, during and after use to check that pre-existing mappings survive.

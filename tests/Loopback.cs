@@ -62,6 +62,17 @@ namespace MicLink
                         "Unexpected pairing or streaming on protocol mismatch");
                 }
                 Console.WriteLine("Protocol mismatch rejected before pairing");
+                using(var client=new TcpClient("127.0.0.1",Receiver.Port))
+                using(var test=new SslStream(client.GetStream(),false,(s,c,h,e)=>true))
+                {
+                    client.ReceiveTimeout=3000;
+                    test.AuthenticateAsClient("MicLink",null,SslProtocols.Tls12,false);
+                    test.Write(System.Text.Encoding.ASCII.GetBytes(Receiver.Protocol));
+                    test.WriteByte(Receiver.Mic|(int)Transport.Direct);
+                    test.Write(new byte[32],0,32);test.WriteByte(1);test.WriteByte(65);
+                    Expect(test.ReadByte()==3 && pc.Code=="","Direct disabled");
+                }
+                Console.WriteLine("Disabled USB direct blocked before pairing");
                 WebRtcApm.WarmUp();
                 var token=new byte[32];using(var rng=RandomNumberGenerator.Create()) rng.GetBytes(token);
                 for(int pass=0;pass<4;pass++)
@@ -77,7 +88,7 @@ namespace MicLink
                         tcp.NoDelay=true;
                         ssl.AuthenticateAsClient("MicLink",null,SslProtocols.Tls12,false);
                         ssl.Write(System.Text.Encoding.ASCII.GetBytes(Receiver.Protocol));
-                        byte request=(byte)(Receiver.Mic|(pass==3?Receiver.UsbNet:Receiver.Lan));
+                        byte request=(byte)(Receiver.Mic|(int)(pass==3?Transport.Tether:Transport.Lan));
                         ssl.WriteByte(request);ssl.Write(token,0,32);ssl.WriteByte(1);ssl.WriteByte(65);
                         int reply=ssl.ReadByte();
                         if(pass==2) {Expect(reply==3,"Revoked token");continue;}
@@ -86,7 +97,7 @@ namespace MicLink
                             Expect(reply==1 && !pc.Streaming,"Permission required");
                             var raw=ssl.RemoteCertificate.GetRawCertData();
                             var data=new byte[raw.Length+33];raw.CopyTo(data,0);
-                            Expect(pc.Transport==(pass==3?Receiver.UsbNet:Receiver.Lan),"Transport");
+                            Expect(pc.Route==(pass==3?Transport.Tether:Transport.Lan),"Transport");
                             data[raw.Length]=request;token.CopyTo(data,raw.Length+1);
                             var hash=SHA256.Create().ComputeHash(data);
                             string code=((hash[0]*65536+hash[1]*256+hash[2])%1000000).ToString("D6");
@@ -139,7 +150,7 @@ namespace MicLink
                     Expect(!pc.TryGetDisconnect(out notice),"Duplicate notice");
                     if(pass==0)
                     {
-                        foreach(byte change in new byte[]{Receiver.Duplex,Receiver.Mic|Receiver.UsbAdb})
+                        foreach(byte change in new byte[]{Receiver.Duplex,Receiver.Mic|(int)Transport.Direct,Receiver.Mic|(int)Transport.Tether})
                         using(var client=new TcpClient("127.0.0.1",Receiver.Port))
                         using(var test=new SslStream(client.GetStream(),false,(s,c,h,e)=>true))
                         {

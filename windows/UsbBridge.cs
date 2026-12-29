@@ -9,10 +9,30 @@ namespace MicLink
     // Only manage our single reverse rule. Never replace another tool's mapping.
     sealed class UsbMapping
     {
+        public const string Ready="USB 已就绪";
         const string Phone="tcp:43963", Pc="tcp:43961";
         readonly Func<string,string> run;
         string serial;
         bool owned;
+        public string Model {get;private set;}
+
+        // Only query the model once and only display it for the selected USB serial.
+        string DeviceName()
+        {
+            try
+            {
+                foreach(var line in run("devices -l").Split('\n'))
+                {
+                    var fields=line.Split((char[])null,StringSplitOptions.RemoveEmptyEntries);
+                    if(fields.Length<2 || fields[0]!=serial || fields[1]!="device") continue;
+                    foreach(var field in fields)
+                        if(field.StartsWith("model:",StringComparison.Ordinal))
+                            return field.Substring(6).Replace('_',' ');
+                }
+            }
+            catch(Exception) { /* Model display is optional. */ }
+            return "";
+        }
 
         public UsbMapping(Func<string,string> command) {run=command;}
 
@@ -30,14 +50,15 @@ namespace MicLink
             string id=run("-d get-serialno").Trim();
             if(String.IsNullOrEmpty(id) || id=="unknown") return "等待 USB 设备";
             if(serial==null) serial=id;
-            if(serial!=id) return "已更换手机，请停止后重新启用 ADB。";
+            if(serial!=id) return "已更换手机，请重新勾选 USB 直连。";
             string target=Target();
-            if(target==Pc) return "USB 已就绪";
+            if(Model==null) Model=DeviceName();
+            if(target==Pc) return Ready;
             owned=false;
             if(target!=null) return "手机端口 43963 已被占用，请检查其他转发。";
             run("-d reverse --no-rebind "+Phone+" "+Pc);
             owned=true;
-            return "USB 已就绪";
+            return Ready;
         }
         public void Release()
         {
@@ -52,7 +73,72 @@ namespace MicLink
             if(error.Contains("more than one")) return "请只连接一台 USB 调试设备。";
             if(error.Contains("no device") || error.Contains("offline") || error.Contains("not found"))
                 return "等待 USB 设备";
-            return "ADB 连接失败，请检查数据线、驱动和调试授权。";
+            return "请检查数据线、驱动和调试授权。";
+        }
+    }
+
+    sealed class UsbSettings
+    {
+        readonly string file;
+        public bool Enabled {get;private set;}
+        public string PathName {get;private set;}
+
+        public UsbSettings(string file)
+        {
+            this.file=file;
+            try
+            {
+                var lines=File.ReadAllLines(file);
+                if(lines.Length!=2) return;
+                Enabled=lines[0]=="on";
+                PathName=lines[1];
+            }
+            catch(IOException) {}
+            catch(UnauthorizedAccessException) {}
+        }
+
+        public bool Save(bool enabled,string path)
+        {
+            Enabled=enabled;
+            PathName=path;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(file));
+                File.WriteAllLines(file,new[]{enabled?"on":"off",path??""});
+                return true;
+            }
+            catch(IOException) {return false;}
+            catch(UnauthorizedAccessException) {return false;}
+        }
+
+        public static bool Valid(string path)
+        {
+            return !String.IsNullOrEmpty(path) && path.Length>3 && path[1]==':' &&
+                (path[2]=='\\' || path[2]=='/') && File.Exists(path) &&
+                String.Equals(Path.GetFileName(path),"adb.exe",StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static string Find(string saved)
+        {
+            if(Valid(saved)) return saved;
+            foreach(string root in new[]{AppDomain.CurrentDomain.BaseDirectory,@"C:\Android\sdk",
+                Environment.GetEnvironmentVariable("ANDROID_HOME"),Environment.GetEnvironmentVariable("ANDROID_SDK_ROOT"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Android","Sdk")})
+            {
+                if(String.IsNullOrWhiteSpace(root) || !Path.IsPathRooted(root)) continue;
+                string candidate=Path.Combine(root,"platform-tools","adb.exe");
+                if(Valid(candidate)) return candidate;
+            }
+            foreach(string dir in (Environment.GetEnvironmentVariable("PATH")??"").Split(';'))
+            {
+                try {
+                    string folder=dir.Trim().Trim('"');
+                    if(!Path.IsPathRooted(folder)) continue;
+                    string candidate=Path.Combine(folder,"adb.exe");
+                    if(Valid(candidate)) return candidate;
+                } catch(ArgumentException) {}
+            }
+            return null;
         }
     }
 
@@ -62,34 +148,14 @@ namespace MicLink
         readonly Func<bool> streaming;
         Thread worker;
         bool disposed;
-        public string PathName {get;private set;}
-        public volatile string Status="ADB 未启用";
+        string PathName;
+        public const string Off="无需网络共享，手机需开启 USB 调试。";
+        public volatile string Status=Off;
+        public bool Ready {get {return Status==UsbMapping.Ready;}}
+        public volatile string Model;
         public bool Enabled {get {return worker!=null && worker.IsAlive;}}
 
-        public UsbBridge(string saved,Func<bool> active)
-        {
-            streaming=active;
-            if(File.Exists(saved) && Path.IsPathRooted(saved) &&
-                String.Equals(Path.GetFileName(saved),"adb.exe",StringComparison.OrdinalIgnoreCase))
-            {PathName=saved;return;}
-            foreach(string root in new[]{AppDomain.CurrentDomain.BaseDirectory,
-                Environment.GetEnvironmentVariable("ANDROID_HOME"),Environment.GetEnvironmentVariable("ANDROID_SDK_ROOT"),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Android","Sdk")})
-            {
-                if(String.IsNullOrWhiteSpace(root) || !Path.IsPathRooted(root)) continue;
-                string candidate=Path.Combine(root,"platform-tools","adb.exe");
-                if(File.Exists(candidate)) {PathName=candidate;return;}
-            }
-            foreach(string dir in (Environment.GetEnvironmentVariable("PATH")??"").Split(';'))
-            {
-                try {
-                    string folder=dir.Trim().Trim('"');
-                    if(!Path.IsPathRooted(folder)) continue;
-                    string candidate=Path.Combine(folder,"adb.exe");
-                    if(File.Exists(candidate)) {PathName=candidate;return;}
-                } catch(ArgumentException) {}
-            }
-        }
+        public UsbBridge(Func<bool> active) {streaming=active;}
 
         string Run(string args)
         {
@@ -117,6 +183,7 @@ namespace MicLink
         {
             if(Enabled || !File.Exists(path)) return;
             PathName=path;
+            Model=null;
             stop.Reset();
             Status="正在检查 USB…";
             worker=new Thread(Watch){IsBackground=true,Name="AudioLink USB"};
@@ -128,13 +195,13 @@ namespace MicLink
             do
             {
                 // The stream has its own heartbeat. Avoid starting adb during calls or games.
-                if(Status=="USB 已就绪" && streaming()) continue;
-                try {Status=mapping.Check();}
+                if(Ready && streaming()) continue;
+                try {string state=mapping.Check();Model=mapping.Model;Status=state;}
                 catch(Exception ex) {Status=UsbMapping.Error(ex.Message);}
             } while(!stop.WaitOne(3000));
             try {mapping.Release();}
             catch(Exception) {Status="未能清除转发，拔下数据线后重试。";return;}
-            Status="ADB 未启用";
+            Status=Off;
         }
         public void Stop() {stop.Set();}
         public void Dispose()

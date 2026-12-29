@@ -5,7 +5,7 @@ import java.net.SocketException;
 
 public final class ClientTest {
     public static void main(String[] args) throws Exception {
-        Link link=new Link(Link.MIC,Integer.parseInt(args[1]));
+        Link link=new Link(Link.MIC,Transport.valueOf(args[1]));
         for (int stage=0;stage<2;stage++) {
             final boolean first=stage==0;
             try {

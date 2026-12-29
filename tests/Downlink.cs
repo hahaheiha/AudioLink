@@ -12,6 +12,7 @@ namespace MicLink
             {
                 using(var pc=new Receiver())
                 {
+                    pc.SetDirect(true);
                     var devices=WaveSink.Devices();
                     var cable=devices.Find(d=>d.Cable);
                     var other=devices.Find(d=>!d.VirtualCable && !d.Name.Contains("Hands-Free"));
@@ -29,7 +30,7 @@ namespace MicLink
                         using(var phone=Process.Start(options))
                         {
                             string code=phone.StandardOutput.ReadLine();
-                            if(code==null || code!=pc.Code || pc.Mode!=mode || pc.Transport!=Receiver.UsbAdb) throw new Exception("Pairing");
+                            if(code==null || code!=pc.Code || pc.Mode!=mode || pc.Route!=Transport.Direct) throw new Exception("Pairing");
                             Thread.Sleep(300);
                             if(pc.Streaming || pc.Allow(code)) throw new Exception("No capture before approval");
                             if(!pc.Allow(code,mode==Receiver.Duplex?other:null,cable)) throw new Exception("Approval");

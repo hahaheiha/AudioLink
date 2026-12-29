@@ -6,8 +6,8 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("AudioLink")]
 [assembly: AssemblyProduct("AudioLink")]
-[assembly: AssemblyVersion("1.8.0.0")]
-[assembly: AssemblyFileVersion("1.8.0.0")]
+[assembly: AssemblyVersion("1.8.1.0")]
+[assembly: AssemblyFileVersion("1.8.1.0")]
 
 namespace MicLink
 {
@@ -26,8 +26,10 @@ namespace MicLink
         readonly Button stop,mute,refresh,quietSpeaker,speechButton;
         readonly string speechFile;
         readonly UsbBridge usb;
-        readonly Button usbButton;
-        UsbDialog usbDialog;
+        readonly UsbSettings usbSettings;
+        readonly CheckBox direct=new CheckBox();
+        readonly Label usbStatus;
+        bool missingAdb;
         readonly System.Diagnostics.Stopwatch echoPoll=new System.Diagnostics.Stopwatch();
         readonly NotifyIcon tray=new NotifyIcon();
         readonly ContextMenuStrip trayMenu=new ContextMenuStrip();
@@ -94,7 +96,9 @@ namespace MicLink
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AudioLink","close-action.txt"));
             speechFile=preferenceFile==null?System.IO.Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AudioLink","speech.txt"):preferenceFile+".speech";
-            usb=new UsbBridge(UsbDialog.Saved(speechFile+".adb"),()=>server.Streaming && server.Transport==Receiver.UsbAdb);
+            usbSettings=new UsbSettings(preferenceFile==null?System.IO.Path.Combine(
+                System.IO.Path.GetDirectoryName(speechFile),"usb.txt"):preferenceFile+".usb");
+            usb=new UsbBridge(()=>server.Streaming && server.Route==Transport.Direct);
             server.Enhancement=SpeechOptions.Load(speechFile);
             if(server.Enhancement.Enabled) WebRtcApm.WarmUp();
             ClientSize=new Size(588,666);
@@ -135,11 +139,25 @@ namespace MicLink
             Controls.Add(sources);
             playback=new PlaybackOptions(this,30,436,528,server,server.SetLocalOptions);
             localHint=TextAt("",30,465,530,25,13,Gray);
-            usbButton=ActionAt("USB 连接",332,498,122,32,false,delegate {ShowUsb();});
-            TextAt("连接设备",30,498,210,33,16,Ink,true);
+            TextAt("网络连接",30,498,94,33,16,Ink,true);
             ActionAt("搜索手机",466,498,92,32,false,delegate { server.Search(); phones.Text=Lang.T("正在搜索…"); ticks=0; });
-            phones=TextAt("",30,534,530,26,14,Ink);
-            addresses=TextAt("",30,561,530,25,13,Gray);
+            phones=TextAt("",130,498,330,33,13,Gray);
+            addresses=TextAt("",30,531,530,25,13,Gray);
+            direct.Text="USB 直连";
+            direct.Bounds=new Rectangle(30,559,130,32);
+            direct.ForeColor=Ink;direct.Font=Face(15,true);direct.Cursor=Cursors.Hand;
+            Controls.Add(direct);
+            usbStatus=TextAt("",164,559,394,32,13,Gray);
+            if(usbSettings.Enabled)
+            {
+                // Only restore the saved executable. A new path requires an explicit toggle.
+                if(UsbSettings.Valid(usbSettings.PathName))
+                {
+                    EnableDirect(usbSettings.PathName);
+                }
+                else missingAdb=true;
+            }
+            direct.Click+=delegate {ToggleDirect();};
             mute=ActionAt("麦克风静音",30,598,165,43,true,delegate { ToggleMute(); });
             quietSpeaker=ActionAt("暂停共享声音",208,598,173,43,true,delegate { ToggleSpeaker(); });
             stop=ActionAt("断开",394,598,164,43,false,delegate { server.Disconnect();UpdateView(); });
@@ -192,24 +210,55 @@ namespace MicLink
                 if(sub!=null && sub.HasDropDownItems) TranslateMenu(sub.DropDownItems);
             }
         }
-        internal void ShowUsb()
+        void EnableDirect(string path)
         {
-            if(usbDialog==null || usbDialog.IsDisposed)
+            usb.Start(path);
+            server.SetDirect(usb.Enabled);
+            direct.Checked=usb.Enabled;
+            missingAdb=!usb.Enabled;
+        }
+
+        void ToggleDirect()
+        {
+            string path=usbSettings.PathName;
+            if(direct.Checked)
             {
-                usbDialog=new UsbDialog(usb,server,speechFile+".adb");
-#if TEST
-                if(SilentPreview) usbDialog.Opacity=0;
-#endif
-                usbDialog.Show(this);
+                path=UsbSettings.Find(path);
+                if(path==null)
+                {
+                    using(var setup=new UsbDialog())
+                    {
+                        if(setup.ShowDialog(this)==DialogResult.OK) path=setup.SelectedPath;
+                    }
+                }
+                if(path!=null) EnableDirect(path);
+                else {direct.Checked=false;missingAdb=true;path=usbSettings.PathName;}
             }
-            else usbDialog.Activate();
+            else
+            {
+                server.SetDirect(false);
+                usb.Stop();
+            }
+            if(!usbSettings.Save(direct.Checked,path))
+                MessageBox.Show(this,Lang.T("无法保存 USB 直连设置。"),Text);
+            RefreshUsb();
+        }
+
+        void RefreshUsb()
+        {
+            bool stopping=!direct.Checked && usb.Enabled;
+            direct.Enabled=!stopping;
+            bool ready=direct.Checked && usb.Ready;
+            usbStatus.ForeColor=ready?Color.FromArgb(16,126,94):Gray;
+            usbStatus.Text=missingAdb?Lang.T("未找到调试工具，勾选后可设置。"):
+                stopping?Lang.T("正在断开…"):
+                ready && !String.IsNullOrEmpty(usb.Model)?Lang.T("已检测到 ")+usb.Model:Lang.T(usb.Status);
         }
 
         void RefreshLanguage()
         {
             ApplyLanguage();
-            if(usbDialog!=null && !usbDialog.IsDisposed) usbDialog.ApplyLanguage();
-            Text="AudioLink 1.8.0  ·  "+Lang.T("局域网与 USB 传音");
+            Text="AudioLink 1.8.1  ·  "+Lang.T("局域网与 USB 传音");
             language.Items[0]=Lang.T("跟随系统");
             language.SelectedIndex=Lang.Choice;
             TranslateMenu(trayMenu.Items);
@@ -320,7 +369,7 @@ namespace MicLink
                     finally {asking=false;}
                 }
                 e.Cancel=action!=CloseAction.Exit;
-                if(action==CloseAction.Tray) {if(usbDialog!=null && !usbDialog.IsDisposed) usbDialog.Close();Hide();}
+                if(action==CloseAction.Tray) Hide();
                 if(action==CloseAction.Exit) {exiting=true;server.Disconnect();}
             }
             base.OnFormClosing(e);
@@ -453,11 +502,10 @@ namespace MicLink
                 "   "+DisconnectNotice.FormatDuration(server.Elapsed)+"   ·   "+Lang.T("立体声播放"):"");
             if(ticks++%20==0)
             {
-                usbButton.Text=Lang.T(!usb.Enabled?"USB 连接":usb.Status=="USB 已就绪"?"USB 已就绪":"USB 等待中");
-                if(usbDialog!=null && !usbDialog.IsDisposed) usbDialog.Sync();
+                RefreshUsb();
                 string[] seen=server.Phones();
-                phones.Text=live?name:!server.Discoverable?Lang.T("自动发现不可用，请在手机上输入电脑 IP。"):
-                    seen.Length==0?Lang.T("暂未发现手机，请检查局域网或设置 USB 连接。"):string.Join("    ",seen,0,Math.Min(2,seen.Length))+(seen.Length>2?Lang.T("  等 ")+seen.Length+Lang.T(" 台"):"");
+                phones.Text=live && server.Route!=Transport.Direct?name:!server.Discoverable?Lang.T("自动发现不可用，请在手机上输入电脑 IP。"):
+                    seen.Length==0?Lang.T("支持局域网和 USB 网络共享"):seen[0]+(seen.Length>1?Lang.T("  等 ")+seen.Length+Lang.T(" 台"):"");
                 addresses.Text=Environment.MachineName+"   ·   "+string.Join("   /   ",Receiver.Addresses());
             }
         }

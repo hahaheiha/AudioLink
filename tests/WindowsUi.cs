@@ -125,7 +125,9 @@ namespace MicLink
                 Application.DoEvents();
                 Console.WriteLine("Native window client size "+form.ClientSize);
                 if(pc.Output==null || !(pc.Output.Steam || pc.Output.Cable)) throw new Exception("Virtual device required");
-                var checks=form.Controls.OfType<CheckBox>().ToArray();
+                var direct=form.Controls.OfType<CheckBox>().Single(b=>b.Text=="USB 直连");
+                if(direct.Checked) throw new Exception("Direct should be off on first launch");
+                var checks=form.Controls.OfType<CheckBox>().Where(b=>b!=direct).ToArray();
                 if(checks.Length!=2 || checks.Any(b=>!b.Checked)) throw new Exception("Local playback defaults");
                 if(checks.All(b=>b.Enabled))
                 {
@@ -136,9 +138,7 @@ namespace MicLink
                 }
                 if(pc.Enhancement.Enabled) throw new Exception("Enhancement should be opt-in");
                 Snap(form,"main");
-                form.ShowUsb();
-                var usb=Application.OpenForms.OfType<UsbDialog>().Single();
-                Snap(usb,"usb");
+                using(var usb=new UsbDialog {Opacity=0}) {usb.Show(form);Snap(usb,"usb");}
                 CheckSpeech(form,pc,true,"");
                 if(!SpeechOptions.Load(path+".speech").Enabled) throw new Exception("Speech persistence");
                 form.ChangeLanguage(Lang.English);
@@ -146,8 +146,8 @@ namespace MicLink
                 if(!Lang.IsEnglish || !form.Text.Contains("LAN and USB audio") ||
                     !form.Controls.OfType<Button>().Any(b=>b.Text=="Refresh")) throw new Exception("English setting");
                 Snap(form,"main-en");
-                Snap(usb,"usb-en");
-                usb.Close();
+                if(direct.Text!="USB direct") throw new Exception("USB translation");
+                using(var usb=new UsbDialog {Opacity=0}) {usb.Show(form);Snap(usb,"usb-en");}
                 CheckSpeech(form,pc,true,"-en");
                 CheckSpeech(form,pc,false,"-off");
                 if(speechOnly)

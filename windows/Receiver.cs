@@ -45,8 +45,18 @@ namespace MicLink
     {
         public const string Protocol="AL2";
         public const int Mic=1, Speaker=2, Duplex=3;
-        public const int Lan=0,UsbNet=4,UsbAdb=8;
-        public volatile int Mode=Mic,Transport=Lan;
+        volatile ConnectionRequest session=new ConnectionRequest(Mic);
+        public int Mode { get {return session.Mode;} }
+        public Transport Route { get {return session.Route;} }
+        bool directEnabled;
+        public void SetDirect(bool enabled)
+        {
+            lock(gate)
+            {
+                directEnabled=enabled;
+                if(!enabled && Route==Transport.Direct) Disconnect();
+            }
+        }
         public bool HasMic { get {return (Mode&Mic)!=0;} }
         public bool HasSpeaker { get {return (Mode&Speaker)!=0;} }
         public volatile Endpoint Source;
@@ -59,7 +69,7 @@ namespace MicLink
         readonly System.Diagnostics.Stopwatch sessionClock=new System.Diagnostics.Stopwatch();
         public TimeSpan Elapsed {get {lock(gate) return sessionClock.Elapsed;}}
         Endpoint approvedSource,approvedOutput;
-        int approvedMode;
+        int approvedRequest;
 #if TEST
         public const int Port=44961;
 #else
@@ -120,15 +130,18 @@ namespace MicLink
             return name.Contains("RNDIS") || name.Contains("REMOTE NDIS") || name.Contains("NCM") ||
                 name.Contains("USB ETHERNET") || name.Contains("USB TETHER");
         }
-        public static string[] Addresses(bool usbOnly=false)
+        public static string[] Addresses()
         {
             var names=new List<string>();
             foreach(var n in NetworkInterface.GetAllNetworkInterfaces())
             {
                 if(n.OperationalStatus!=OperationalStatus.Up || n.NetworkInterfaceType==NetworkInterfaceType.Loopback) continue;
-                if(usbOnly && !UsbAdapter(n.Description)) continue;
+                bool usb=UsbAdapter(n.Description);
                 foreach(var a in n.GetIPProperties().UnicastAddresses)
-                    if(a.Address.AddressFamily==AddressFamily.InterNetwork && !a.Address.ToString().StartsWith("169.254.")) names.Add(a.Address.ToString());
+                    if(a.Address.AddressFamily==AddressFamily.InterNetwork && !a.Address.ToString().StartsWith("169.254.")) {
+                        if(usb) names.Insert(0,"USB · "+a.Address);
+                        else names.Add(a.Address.ToString());
+                    }
             }
             return names.ToArray();
         }
@@ -237,7 +250,7 @@ namespace MicLink
                    RouteError(Mode,selection??Output,source??Source)!="") return false;
                 approvedOutput=Output=selection??Output;
                 approvedSource=Source=source??Source;
-                approvedMode=Mode|Transport;
+                approvedRequest=session.Value;
                 if(HasSpeaker)
                 {
                     MuteLocal=muteLocal??MuteLocal;
@@ -309,7 +322,7 @@ namespace MicLink
                 byte[] raw=cert.RawData;
                 var all=new byte[raw.Length+1+token.Length];
                 raw.CopyTo(all,0);
-                all[raw.Length]=(byte)(Mode|Transport);
+                all[raw.Length]=session.Value;
                 token.CopyTo(all,all.Length-token.Length);
                 var hash=sha.ComputeHash(all);
                 return ((hash[0]*65536+hash[1]*256+hash[2])%1000000).ToString("D6");
@@ -330,12 +343,9 @@ namespace MicLink
                     var protocol=new byte[Protocol.Length];
                     ReadAll(ssl,protocol);
                     if(Encoding.ASCII.GetString(protocol)!=Protocol) {ssl.WriteByte(ProtocolMismatch);return;}
-                    int request=ssl.ReadByte();
-                    int mode=request&3, transport=request&~3;
                     var ip=((IPEndPoint)tcp.Client.RemoteEndPoint).Address;
-                    if(mode<Mic || mode>Duplex ||
-                       (transport!=Lan && transport!=UsbNet && transport!=UsbAdb) ||
-                       (transport==UsbAdb && !IPAddress.IsLoopback(ip))) {ssl.WriteByte(ProtocolMismatch);return;}
+                    var request=ConnectionRequest.Parse(ssl.ReadByte(),ip);
+                    if(request==null) {ssl.WriteByte(ProtocolMismatch);return;}
                     var nonce=new byte[32];
                     ReadAll(ssl,nonce);
                     string token=Convert.ToBase64String(nonce);
@@ -345,18 +355,16 @@ namespace MicLink
                     bool resume;
                     lock(gate)
                     {
-                        if(closing || token==blocked) {ssl.WriteByte(3); return;}
+                        if(closing || token==blocked || (request.Route==Transport.Direct && !directEnabled)) {ssl.WriteByte(3); return;}
                         if(current!=null) {ssl.WriteByte(4); return;}
-                        if(token==trusted && approvedMode!=request) {ssl.WriteByte(3);return;}
+                        if(token==trusted && approvedRequest!=request.Value) {ssl.WriteByte(3);return;}
                         resume=token==trusted && DateTime.UtcNow<expires;
-                        Mode=mode;
-                        Transport=transport;
+                        session=request;
                         current=token;
                         owner=true;
                         Error="";
                         LocalWarning="";
-                        string path=transport==UsbAdb?"USB (ADB)":transport==UsbNet?"USB · "+ip:ip.ToString();
-                        Peer=Clean(Encoding.UTF8.GetString(name))+"  ·  "+path;
+                        Peer=Clean(Encoding.UTF8.GetString(name))+"  ·  "+request.Address(ip);
                         if(!resume)
                         {
                             trusted=null;
@@ -393,7 +401,7 @@ namespace MicLink
                     lock(gate)
                     {
                         pending=null;
-                        if(trusted!=token || closing || approvedMode!=request) {ssl.WriteByte(3);return;}
+                        if(trusted!=token || closing || approvedRequest!=request.Value) {ssl.WriteByte(3);return;}
                     }
                     try
                     {
