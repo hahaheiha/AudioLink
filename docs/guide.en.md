@@ -5,9 +5,9 @@
 ## Quick start
 
 1. Download [AudioLink.exe](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.exe) for Windows 10 or 11 with .NET Framework 4.8. Install [AudioLink.apk](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.apk) on Android 8 or later. Use the EXE and APK from the same release.
-2. Join the same trusted network or follow the USB instructions below. Open the apps and choose a mode on the phone.
+2. Join the same trusted network or follow the USB instructions below. Choose a mode on the Audio tab. Pairing and playback controls stay on that tab. Switching to Settings keeps the stream running.
 3. Select your connection on the phone. Match the six digits, review the selected devices and click **Allow connection** on the PC.
-4. To switch languages, use the control at the top right of either app. **System** selects Simplified Chinese on Chinese systems and English elsewhere. Each device remembers its own setting.
+4. Use Settings → Language on the phone or the top-right control on the PC. **System** selects Simplified Chinese on Chinese systems and English elsewhere. Each device remembers its own setting.
 
 | Phone mode | Phone mic → PC output | PC playback device → Phone speaker |
 | --- | --- | --- |
@@ -17,7 +17,7 @@
 
 ## USB
 
-**Network**　LAN and USB tethering share a single list. If tethering is active, select the PC labeled USB tether. Otherwise connect a data cable and tap Open tethering settings on the phone to enable USB tethering. Leave USB direct off for tethering.
+**LAN**　Wi-Fi and USB tethering share a single list. Unidentified routes appear as LAN. A warning appears when tethering is detected. Check the session status for the actual audio route. If tethering is active, select the PC labeled USB tether. Otherwise connect a data cable and tap Settings → Open tethering settings on the phone to enable USB tethering. Leave USB direct off for tethering.
 
 If discovery fails, click Scan on Windows, or enter the IPv4 address marked USB on the PC in the phone's manual connection field. Check the Windows firewall on this trusted network. If Android hides the tethering adapter, try USB direct.
 
@@ -25,7 +25,7 @@ If discovery fails, click Scan on Windows, or enter the IPv4 address marked USB 
 
 1. Connect a data cable. Enable USB debugging under Developer options on the phone. Only authorize a trusted PC.
 2. Check USB direct on Windows. AudioLink looks for ADB, detects the phone and sets up forwarding. If prompted, download and extract Google's [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) and select adb.exe.
-3. Select USB direct on the phone, tap Connect to PC, compare the pairing codes and approve on the PC. Connect one USB debugging device at a time.
+3. Select USB direct on the phone, tap Connect to PC, compare the pairing codes and approve on the PC. Connect one USB debugging device at a time. If the PC cannot detect your phone, try changing the USB mode to File transfer.
 
 Windows remembers the switch and tool path across restarts. Turning the switch off stops the direct session and leaves network connections available. Toggle it off and on when switching phones. AudioLink tries to remove its own forwarding rule when you quit. Disable debugging or revoke authorization on the phone when no longer needed.
 
@@ -62,7 +62,7 @@ The Phone mic meter on Windows shows the signal sent to the selected output afte
 ## Playback and background use
 
 - Windows shares the selected playback mix, including notifications. The PC can mute the selected output during streaming and restore its previous state on disconnect. If muting also silences your phone, uncheck **Mute PC audio**.
-- Start the stream while the phone is unlocked. Allow notifications and unrestricted battery use. Android and manufacturer power policies can still interrupt a connection.
+- Start the stream while the phone is unlocked. Allow notifications and check battery optimization under Settings. Android and manufacturer power policies can still interrupt a connection.
 - Choose **Minimize to tray** to keep streaming after closing the Windows window. Right-click the tray icon to change this preference.
 - Disconnect notifications include the session duration and local end time. Reconnecting starts a new timer. AudioLink does not save audio or connection history.
 

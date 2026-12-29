@@ -4,7 +4,7 @@ import android.os.Build;
 import android.os.SystemClock;
 import java.net.*;
 import java.io.IOException;
-import java.util.*;
+import java.util.function.Consumer;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 final class Discovery extends Thread {
@@ -12,22 +12,25 @@ final class Discovery extends Thread {
         final String ip,name;
         final Transport transport;
         final long lastSeen=SystemClock.elapsedRealtime();
-        Peer(InetAddress address,String name) throws SocketException {
-            ip=address.getHostAddress();this.name=name;transport=Transport.network(address);
+        Peer(InetAddress address,String name,LocalNetworks networks) {
+            ip=address.getHostAddress();this.name=name;transport=networks.route(address);
         }
     }
-    interface Listener { void found(Peer peer); }
-    private final Listener listener;
+    private final Consumer<Peer> listener;
+    private final Consumer<LocalNetworks> onNetworks;
+    private LocalNetworks networks=new LocalNetworks();
+    final boolean search;
     private volatile boolean done;
     private volatile DatagramSocket socket;
     private volatile long next;
 
-    Discovery(Listener callback) {
-        super("miclink-lan");listener=callback;
+    Discovery(boolean search,Consumer<LocalNetworks> onNetworks,Consumer<Peer> callback) {
+        super("miclink-lan");
+        this.search=search;this.onNetworks=onNetworks;listener=callback;
     }
     void refresh() { next=0; }
     void shutdown() {
-        done=true;
+        done=true;interrupt();
         DatagramSocket s=socket;
         if (s!=null) s.close();
     }
@@ -36,19 +39,22 @@ final class Discovery extends Thread {
         try { socket.send(new DatagramPacket(query,query.length,address,Transport.LAN.port)); }
         catch (IOException ignored) {}
     }
-    private void search() throws IOException {
-        send(InetAddress.getByName("255.255.255.255"));
-        Enumeration<NetworkInterface> networks=NetworkInterface.getNetworkInterfaces();
-        if (networks==null) return;
-        while (networks.hasMoreElements()) {
-            NetworkInterface net=networks.nextElement();
-            if (!net.isUp() || net.isLoopback()) continue;
-            for (InterfaceAddress entry:net.getInterfaceAddresses())
-                if (entry.getBroadcast()!=null) send(entry.getBroadcast());
-        }
+    private void refreshNetworks() {
+        try { networks=LocalNetworks.read(); }
+        catch (SocketException | SecurityException error) { networks=new LocalNetworks(); }
+        onNetworks.accept(networks);
     }
     public void run() {
         try {
+            if (!search) {
+                // Direct USB and active sessions only need the tether warning. Never broadcast here.
+                while (!done) {
+                    refreshNetworks();
+                    try { Thread.sleep(3000); } catch (InterruptedException stop) { return; }
+                }
+                return;
+            }
+            if (done) return;
             try { socket=new DatagramSocket(Transport.LAN.port+1); }
             catch (BindException e) { socket=new DatagramSocket(); }
             socket.setBroadcast(true);
@@ -57,7 +63,9 @@ final class Discovery extends Thread {
             while (!done) {
                 if (SystemClock.elapsedRealtime()>=next) {
                     next=SystemClock.elapsedRealtime()+3000;
-                    try { search(); } catch (IOException ignored) {}
+                    refreshNetworks();
+                    send(InetAddress.getByName("255.255.255.255"));
+                    for (InetAddress broadcast:networks.broadcasts) send(broadcast);
                 }
                 DatagramPacket packet=new DatagramPacket(buffer,buffer.length);
                 try { socket.receive(packet); } catch (SocketTimeoutException wait) { continue; }
@@ -65,8 +73,7 @@ final class Discovery extends Thread {
                 String data=new String(buffer,0,packet.getLength(),UTF_8);
                 if (data.equals(Link.PROTOCOL+" SEARCH")) send(packet.getAddress());
                 else if (data.startsWith(Link.PROTOCOL+" PC ") && data.length()<80)
-                    try { listener.found(new Peer(packet.getAddress(),data.substring(Link.PROTOCOL.length()+4).replaceAll("[^\\p{L}\\p{N} ._-]",""))); }
-                    catch (SocketException ignored) { /* Interface changed while discovering. */ }
+                    listener.accept(new Peer(packet.getAddress(),data.substring(Link.PROTOCOL.length()+4).replaceAll("[^\\p{L}\\p{N} ._-]",""),networks));
             }
         } catch (IOException | SecurityException ignored) {
             // Manual IP entry is available even on access points that block broadcast.

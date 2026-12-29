@@ -14,8 +14,11 @@ public final class MicService extends Service {
     static final String CHANNEL="transmission";
     static volatile boolean running, live, muted, silenced;
     static volatile int mode=Link.MIC, speakerPeak;
-    private static volatile Transport transport=Transport.LAN;
+    private Link link;
+    private static volatile Transport currentRoute=Transport.LAN;
+    static Transport route() {return currentRoute;}
     static String destination() {
+        Transport transport=route();
         return Lang.t(transport.label)+(transport==Transport.DIRECT?"":" · "+host);
     }
     static volatile long lastAudio;
@@ -50,7 +53,6 @@ public final class MicService extends Service {
     private boolean preferVoice;
     private static volatile String micProfile="";
     static volatile int peak;
-    private Link link;
     private PowerManager.WakeLock cpu;
     private WifiManager.WifiLock wifi;
     private NotificationManager notifications;
@@ -107,8 +109,9 @@ public final class MicService extends Service {
             } else if (!running) stopSelf();
         } else if (!running && !ending) {
             mode=intent.getIntExtra("mode",Link.MIC);
-            transport=(Transport)intent.getSerializableExtra("transport");
+            Transport transport=(Transport)intent.getSerializableExtra("transport");
             if (transport==null) {stopSelf();return START_NOT_STICKY;}
+            currentRoute=transport;
             link=new Link(mode,transport);
             running=true;
             preferVoice=intent.getBooleanExtra("voice",false);
@@ -129,7 +132,7 @@ public final class MicService extends Service {
                 cpu=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"AudioLink:audio");
                 cpu.acquire();
                 WifiManager manager=getApplicationContext().getSystemService(WifiManager.class);
-                if (transport==Transport.LAN && manager!=null) {
+                if (transport.usesLan() && manager!=null) {
                     wifi=manager.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF,"AudioLink:wifi");
                     wifi.acquire();
                 }
@@ -141,6 +144,7 @@ public final class MicService extends Service {
     }
 
     private void transmit() {
+        Transport transport=link.route();
         boolean connected=false;
         int attempts=0;
         while (!ending) {
@@ -149,10 +153,12 @@ public final class MicService extends Service {
                  Playback player=speaker()?new Playback(getSystemService(AudioManager.class),echo):null) {
                 link.run(host,Build.MODEL,new Link.Listener() {
                     public void pairing(String digits) {
+                        currentRoute=link.route();
                         code=digits;
                         state("等待电脑确认");
                     }
                     public void ready(OutputStream out) throws IOException {
+                        currentRoute=link.route();
                         code="";
                         if (ending) return;
                         if (player!=null) player.start();

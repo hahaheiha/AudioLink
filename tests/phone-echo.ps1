@@ -17,7 +17,7 @@ $archive=[IO.Compression.ZipFile]::OpenRead((Get-Item build\soundflow.extensions
 try {
     [IO.Compression.ZipFileExtensions]::ExtractToFile($archive.GetEntry('runtimes/win-x64/native/webrtc-apm.dll'),"$PSScriptRoot\..\build\test\webrtc-apm.dll",$true)
 } finally { $archive.Dispose() }
-& "$Jdk\bin\javac.exe" --release 8 -encoding UTF-8 -d build/test android/src/io/miclink/Link.java android/src/io/miclink/UsbTether.java android/src/io/miclink/Transport.java android/src/io/miclink/PhoneEcho.java tests/PhoneEchoTest.java
+& "$Jdk\bin\javac.exe" --release 8 -encoding UTF-8 -d build/test android/src/io/miclink/Link.java android/src/io/miclink/LocalNetworks.java android/src/io/miclink/Transport.java android/src/io/miclink/PhoneEcho.java tests/PhoneEchoTest.java
 if ($LASTEXITCODE) { throw "javac failed" }
 & "$Jdk\bin\java.exe" -cp build/test io.miclink.PhoneEchoTest
 if ($LASTEXITCODE) { throw "Echo test failed" }

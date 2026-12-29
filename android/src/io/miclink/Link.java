@@ -40,6 +40,8 @@ final class Link {
 
     private final int mode,request;
     private final Transport transport;
+    private volatile Transport connectedVia;
+    Transport route() {return connectedVia==null?transport:connectedVia;}
 
     Link(int mode,Transport transport) {
         this.transport=transport;
@@ -79,7 +81,7 @@ final class Link {
             if (stopped) throw new End("已停止");
             raw.setTcpNoDelay(true);
             raw.setSendBufferSize(8192);
-            transport.connect(raw,address,port);
+            connectedVia=transport.connect(raw,address,port);
             raw.setSoTimeout(5000);
             SSLContext context = SSLContext.getInstance("TLSv1.2");
             context.init(null, new TrustManager[]{new X509TrustManager() {

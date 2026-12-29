@@ -68,7 +68,8 @@ namespace MicLink
                 case "通话软件的麦克风请选择 CABLE Output。": return "Select CABLE Output as the mic in your calling app.";
                 case "当前为直接试听，建议戴耳机以免产生回声。": return "Live monitoring. Use headphones to avoid feedback.";
                 case "电脑播放设备  →  手机扬声器": return "PC playback device  →  Phone speaker";
-                case "网络连接": return "Network";
+                case "局域网连接": return "LAN";
+                case "USB 共享中，电脑上网可能消耗手机流量。": return "USB tethering · PC may use mobile data.";
                 case "USB 直连": return "USB direct";
                 case "设置 USB 直连": return "Set up USB direct";
                 case "未找到 Android 调试工具": return "Android Debug Bridge not found";
@@ -77,7 +78,7 @@ namespace MicLink
                 case "正在断开…": return "Disconnecting…";
                 case "已检测到 ": return "Detected · ";
                 case "USB 已就绪": return "USB ready";
-                case "等待 USB 设备": return "Waiting for a USB device";
+                case "未识别手机？请将 USB 用途切换为「传输文件」。": return "Phone not detected? Try USB File transfer.";
                 case "正在检查 USB…": return "Checking USB…";
                 case "已更换手机，请重新勾选 USB 直连。": return "Phone changed. Turn USB direct off and on.";
                 case "手机端口 43963 已被占用，请检查其他转发。": return "Port 43963 is busy. Check other forwards.";

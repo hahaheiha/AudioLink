@@ -4,7 +4,7 @@ Set-Location "$PSScriptRoot\.."
 $apmResources = & .\apm-resources.ps1
 if (!$Jdk) { $Jdk="$env:ProgramFiles\Java\jdk-17" }
 New-Item -ItemType Directory -Force build\test | Out-Null
-& "$Jdk\bin\javac.exe" --release 8 -encoding UTF-8 -d build/test android/src/io/miclink/Link.java android/src/io/miclink/UsbTether.java android/src/io/miclink/Transport.java android/src/io/miclink/Lang.java tests/LanguageTest.java tests/ClientTest.java tests/ListeningClient.java
+& "$Jdk\bin\javac.exe" --release 8 -encoding UTF-8 -d build/test android/src/io/miclink/Link.java android/src/io/miclink/LocalNetworks.java android/src/io/miclink/Transport.java android/src/io/miclink/Lang.java tests/LanguageTest.java tests/ClientTest.java tests/ListeningClient.java
 if ($LASTEXITCODE) { throw "javac failed" }
 & "$Jdk\bin\java.exe" -cp build/test io.miclink.LanguageTest
 if ($LASTEXITCODE) { throw "Language test failed" }

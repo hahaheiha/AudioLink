@@ -6,8 +6,8 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("AudioLink")]
 [assembly: AssemblyProduct("AudioLink")]
-[assembly: AssemblyVersion("1.8.1.0")]
-[assembly: AssemblyFileVersion("1.8.1.0")]
+[assembly: AssemblyVersion("1.8.2.0")]
+[assembly: AssemblyFileVersion("1.8.2.0")]
 
 namespace MicLink
 {
@@ -139,7 +139,7 @@ namespace MicLink
             Controls.Add(sources);
             playback=new PlaybackOptions(this,30,436,528,server,server.SetLocalOptions);
             localHint=TextAt("",30,465,530,25,13,Gray);
-            TextAt("网络连接",30,498,94,33,16,Ink,true);
+            TextAt("局域网连接",30,498,94,33,16,Ink,true);
             ActionAt("搜索手机",466,498,92,32,false,delegate { server.Search(); phones.Text=Lang.T("正在搜索…"); ticks=0; });
             phones=TextAt("",130,498,330,33,13,Gray);
             addresses=TextAt("",30,531,530,25,13,Gray);
@@ -258,7 +258,7 @@ namespace MicLink
         void RefreshLanguage()
         {
             ApplyLanguage();
-            Text="AudioLink 1.8.1  ·  "+Lang.T("局域网与 USB 传音");
+            Text="AudioLink 1.8.2  ·  "+Lang.T("局域网与 USB 传音");
             language.Items[0]=Lang.T("跟随系统");
             language.SelectedIndex=Lang.Choice;
             TranslateMenu(trayMenu.Items);
@@ -504,7 +504,10 @@ namespace MicLink
             {
                 RefreshUsb();
                 string[] seen=server.Phones();
-                phones.Text=live && server.Route!=Transport.Direct?name:!server.Discoverable?Lang.T("自动发现不可用，请在手机上输入电脑 IP。"):
+                bool tether=live && server.Route==Transport.Tether;
+                phones.ForeColor=tether?Color.FromArgb(159,80,12):Gray;
+                phones.Text=tether?Lang.T("USB 共享中，电脑上网可能消耗手机流量。"):
+                    live && server.Route!=Transport.Direct?name:!server.Discoverable?Lang.T("自动发现不可用，请在手机上输入电脑 IP。"):
                     seen.Length==0?Lang.T("支持局域网和 USB 网络共享"):seen[0]+(seen.Length>1?Lang.T("  等 ")+seen.Length+Lang.T(" 台"):"");
                 addresses.Text=Environment.MachineName+"   ·   "+string.Join("   /   ",Receiver.Addresses());
             }

@@ -17,7 +17,6 @@ final class Lang {
         switch (text) {
             case "电脑声音": return "PC audio";
             case "麦克风": return "Mic";
-            case "手机麦克风   /   手机扬声器": return "Phone microphone   /   Phone speaker";
             case "等待连接": return "Ready to connect";
             case "静音": return "Mute";
             case "播放静音": return "Mute playback";
@@ -27,12 +26,9 @@ final class Lang {
             case "双向": return "Both";
             case "通话语音": return "Voice call";
             case "连接方式": return "Connection";
-            case "网络连接": return "Network";
             case "USB 直连": return "USB direct";
             case "连接电脑": return "Connect to PC";
             case "正在搜索电脑": return "Searching for PCs";
-            case "用数据线连接，开启手机 USB 调试并授权可信电脑。在电脑勾选「USB 直连」即可，无需共享网络。": return "Connect a data cable, enable USB debugging and authorize only a trusted PC. Check USB direct on the PC. No tethering needed.";
-            case "可用同一局域网或 USB 网络共享。共享时电脑上网可能消耗手机流量。": return "Use the same network or USB tethering. Tethering may let the PC use mobile data.";
             case "USB 直连失败，请检查电脑端开关和手机调试授权": return "Check USB direct on the PC and debugging authorization on the phone.";
             case "局域网": return "LAN";
             case "USB 共享": return "USB tether";
@@ -49,7 +45,6 @@ final class Lang {
             case "打开电池设置": return "Open battery settings";
             case "当前模式 · 通话语音\n按手机能力启用降噪、回声消除和自动增益。": return "Mode · Voice call\nUses noise suppression, echo cancellation and automatic gain control when supported.";
             case "当前模式 · 普通麦克风\n沿用手机默认录音处理，建议游戏语音使用。": return "Mode · Standard mic\nUses the phone's default processing. Recommended for in-game chat.";
-            case "手机收音，发送给电脑上的语音应用。": return "Send your phone's microphone audio to voice apps on your PC.";
             case "在手机上听电脑声音，无需麦克风权限。音量用手机媒体音量键调节。": return "Listen to PC audio on your phone. Use the media volume buttons. No microphone permission needed.";
             case "外放时可在电脑端开启回声消除。戴耳机时建议关闭。": return "For speaker playback, enable echo cancellation on the PC. Turn it off with headphones.";
             case "单声道": return "Mono";
@@ -112,6 +107,17 @@ final class Lang {
             case "跟随系统": return "System";
             case "语言": return "Language";
             case "、": return ", ";
+            case "传音": return "Audio";
+            case "设置": return "Settings";
+            case "局域网连接": return "LAN";
+            case "USB 设置": return "USB settings";
+            case "应用信息与权限": return "App info and permissions";
+            case "开启手机 USB 调试，授权可信电脑，并在电脑勾选「USB 直连」。": return "Enable USB debugging, authorize a trusted PC and check USB direct on the PC.";
+            case "如果无法识别手机，请尝试将 USB 用途切换为「传输文件」。": return "Phone not detected? Try changing the USB mode to File transfer.";
+            case "使用 USB 网络共享时，在传音页选择「局域网连接」。": return "For USB tethering, select LAN on the Audio tab.";
+            case "USB 直连需要开启 USB 调试。仅授权可信电脑。": return "USB direct requires USB debugging. Only authorize a trusted PC.";
+            case "当前处于 USB 共享网络，电脑上网可能消耗手机流量。": return "Audio is using USB tethering. PC internet use may consume mobile data.";
+            case "检测到 USB 网络共享，电脑上网可能消耗手机流量。": return "USB tethering detected. PC internet use may consume mobile data.";
             default: return text;
         }
     }

@@ -48,7 +48,7 @@ namespace MicLink
         public string Check()
         {
             string id=run("-d get-serialno").Trim();
-            if(String.IsNullOrEmpty(id) || id=="unknown") return "等待 USB 设备";
+            if(String.IsNullOrEmpty(id) || id=="unknown") return "未识别手机？请将 USB 用途切换为「传输文件」。";
             if(serial==null) serial=id;
             if(serial!=id) return "已更换手机，请重新勾选 USB 直连。";
             string target=Target();
@@ -72,7 +72,7 @@ namespace MicLink
             if(error.Contains("unauthorized")) return "请解锁手机，允许此电脑进行 USB 调试。";
             if(error.Contains("more than one")) return "请只连接一台 USB 调试设备。";
             if(error.Contains("no device") || error.Contains("offline") || error.Contains("not found"))
-                return "等待 USB 设备";
+                return "未识别手机？请将 USB 用途切换为「传输文件」。";
             return "请检查数据线、驱动和调试授权。";
         }
     }

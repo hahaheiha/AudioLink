@@ -63,6 +63,7 @@ namespace MicLink
             Expect(removed==1 && created==2);
             target=null;map.Check();target="tcp:1234";map.Release();
             Expect(removed==1 && created==3);
+            Expect(UsbMapping.Error("error: no devices found").Contains("传输文件"));
             Expect(UsbMapping.Error("error: device unauthorized").Contains("解锁"));
             Expect(UsbMapping.Error("error: more than one device/emulator").Contains("一台"));
             Expect(Receiver.UsbAdapter("Remote NDIS based Internet Sharing Device"));
