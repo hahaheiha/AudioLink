@@ -8,16 +8,18 @@ namespace MicLink
     {
         static int Main(string[] args)
         {
+            foreach(int transport in new[]{Receiver.Lan,Receiver.UsbAdb})
             using(var pc=new Receiver())
             {
                 pc.Output=WaveSink.Devices().Find(d=>d.Steam || d.Cable);
                 if(pc.Output==null) {Console.Error.WriteLine("Virtual output required");return 2;}
-                var options=new ProcessStartInfo(args[0],"-cp build/test io.miclink.ClientTest "+Receiver.Port)
+                var options=new ProcessStartInfo(args[0],"-cp build/test io.miclink.ClientTest "+Receiver.Port+" "+transport)
                 {UseShellExecute=false,RedirectStandardOutput=true};
                 using(var test=Process.Start(options))
                 {
                     string code=test.StandardOutput.ReadLine();
-                    if(String.IsNullOrEmpty(code) || code!=pc.Code || !pc.Peer.StartsWith("JvmPhone  ·  127.0.0.1"))
+                    if(String.IsNullOrEmpty(code) || code!=pc.Code || pc.Transport!=transport ||
+                       pc.Peer!="JvmPhone  ·  "+(transport==Receiver.Lan?"127.0.0.1":"USB (ADB)"))
                         throw new Exception("Pairing failed");
                     Thread.Sleep(500);
                     if(pc.Streaming || pc.Allow("wrong") || !pc.Allow(code)) throw new Exception("Approval guard failed");

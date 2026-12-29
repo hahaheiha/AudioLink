@@ -17,7 +17,7 @@ final class Lang {
         switch (text) {
             case "电脑声音": return "PC audio";
             case "麦克风": return "Mic";
-            case "无线麦克风   /   手机扬声器": return "Wireless microphone   /   Phone speaker";
+            case "手机麦克风   /   手机扬声器": return "Phone microphone   /   Phone speaker";
             case "等待连接": return "Ready to connect";
             case "静音": return "Mute";
             case "播放静音": return "Mute playback";
@@ -26,7 +26,18 @@ final class Lang {
             case "扬声器": return "Speaker";
             case "双向": return "Both";
             case "通话语音": return "Voice call";
-            case "局域网电脑": return "Nearby computers";
+            case "连接方式": return "Connection";
+            case "局域网": return "LAN";
+            case "USB 共享": return "USB tether";
+            case "USB 调试": return "USB ADB";
+            case "打开开发者选项": return "Open developer options";
+            case "打开网络共享设置": return "Open tethering settings";
+            case "通过 USB 调试连接": return "Connect via USB (ADB)";
+            case "用数据线连接并开启 USB 调试，仅授权可信电脑。在电脑的「USB 连接」中启用 ADB，无需共享网络。": return "Connect a data cable and turn on USB debugging. Only authorize a trusted PC. Enable ADB under USB on the PC. No tethering required.";
+            case "用数据线连接并开启 USB 网络共享。电脑上网可能消耗手机流量。": return "Connect a data cable and turn on USB tethering. PC internet traffic may use mobile data.";
+            case "正在查找 USB 电脑。也可手动输入电脑端显示的 USB 地址。": return "Looking for a USB PC. You can enter the USB address shown on the PC.";
+            case "USB 调试连接失败，请检查电脑端 USB 设置": return "USB connection failed. Check ADB under USB on the PC.";
+            case "请检查 USB 网络共享、电脑 USB 地址和防火墙": return "Check USB tethering, the PC USB address and the firewall.";
             case "正在搜索，请打开电脑端 AudioLink。": return "Searching… Open AudioLink on your PC.";
             case "重新搜索": return "Scan again";
             case "正在搜索局域网": return "Searching your network";
@@ -66,7 +77,7 @@ final class Lang {
             case "停止": return "Stop";
             case "已停止": return "Stopped";
             case "正在连接": return "Connecting";
-            case "无线传音": return "Wireless audio";
+            case "音频传输": return "Audio streaming";
             case "请检查权限并在应用前台连接": return "Check permissions and connect with AudioLink open";
             case "等待电脑确认": return "Waiting for approval";
             case "电脑声音  ·  48 kHz 立体声": return "PC audio  ·  48 kHz stereo";

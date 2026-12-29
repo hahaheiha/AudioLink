@@ -29,7 +29,7 @@ namespace MicLink
                         using(var phone=Process.Start(options))
                         {
                             string code=phone.StandardOutput.ReadLine();
-                            if(code==null || code!=pc.Code || pc.Mode!=mode) throw new Exception("Pairing");
+                            if(code==null || code!=pc.Code || pc.Mode!=mode || pc.Transport!=Receiver.UsbAdb) throw new Exception("Pairing");
                             Thread.Sleep(300);
                             if(pc.Streaming || pc.Allow(code)) throw new Exception("No capture before approval");
                             if(!pc.Allow(code,mode==Receiver.Duplex?other:null,cable)) throw new Exception("Approval");

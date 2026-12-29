@@ -6,8 +6,8 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("AudioLink")]
 [assembly: AssemblyProduct("AudioLink")]
-[assembly: AssemblyVersion("1.7.2.0")]
-[assembly: AssemblyFileVersion("1.7.2.0")]
+[assembly: AssemblyVersion("1.8.0.0")]
+[assembly: AssemblyFileVersion("1.8.0.0")]
 
 namespace MicLink
 {
@@ -25,6 +25,9 @@ namespace MicLink
         readonly Label status,peer,route,phones,addresses,details;
         readonly Button stop,mute,refresh,quietSpeaker,speechButton;
         readonly string speechFile;
+        readonly UsbBridge usb;
+        readonly Button usbButton;
+        UsbDialog usbDialog;
         readonly System.Diagnostics.Stopwatch echoPoll=new System.Diagnostics.Stopwatch();
         readonly NotifyIcon tray=new NotifyIcon();
         readonly ContextMenuStrip trayMenu=new ContextMenuStrip();
@@ -91,13 +94,14 @@ namespace MicLink
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AudioLink","close-action.txt"));
             speechFile=preferenceFile==null?System.IO.Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AudioLink","speech.txt"):preferenceFile+".speech";
+            usb=new UsbBridge(UsbDialog.Saved(speechFile+".adb"),()=>server.Streaming && server.Transport==Receiver.UsbAdb);
             server.Enhancement=SpeechOptions.Load(speechFile);
             if(server.Enhancement.Enabled) WebRtcApm.WarmUp();
             ClientSize=new Size(588,666);
             Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             SetupTray();
             TextAt("AudioLink",30,16,180,45,28,Ink,true);
-            TextAt("无线麦克风  /  手机扬声器",204,24,216,30,15,Gray).TextAlign=ContentAlignment.MiddleRight;
+            TextAt("局域网  /  USB",204,24,216,30,15,Gray).TextAlign=ContentAlignment.MiddleRight;
             language.Bounds=new Rectangle(440,26,118,33);
             language.Font=Face(15,false);
             language.DropDownStyle=ComboBoxStyle.DropDownList;
@@ -131,7 +135,8 @@ namespace MicLink
             Controls.Add(sources);
             playback=new PlaybackOptions(this,30,436,528,server,server.SetLocalOptions);
             localHint=TextAt("",30,465,530,25,13,Gray);
-            TextAt("局域网设备",30,498,210,33,16,Ink,true);
+            usbButton=ActionAt("USB 连接",332,498,122,32,false,delegate {ShowUsb();});
+            TextAt("连接设备",30,498,210,33,16,Ink,true);
             ActionAt("搜索手机",466,498,92,32,false,delegate { server.Search(); phones.Text=Lang.T("正在搜索…"); ticks=0; });
             phones=TextAt("",30,534,530,26,14,Ink);
             addresses=TextAt("",30,561,530,25,13,Gray);
@@ -187,10 +192,24 @@ namespace MicLink
                 if(sub!=null && sub.HasDropDownItems) TranslateMenu(sub.DropDownItems);
             }
         }
+        internal void ShowUsb()
+        {
+            if(usbDialog==null || usbDialog.IsDisposed)
+            {
+                usbDialog=new UsbDialog(usb,server,speechFile+".adb");
+#if TEST
+                if(SilentPreview) usbDialog.Opacity=0;
+#endif
+                usbDialog.Show(this);
+            }
+            else usbDialog.Activate();
+        }
+
         void RefreshLanguage()
         {
             ApplyLanguage();
-            Text="AudioLink 1.7.2  ·  "+Lang.T("无线音频");
+            if(usbDialog!=null && !usbDialog.IsDisposed) usbDialog.ApplyLanguage();
+            Text="AudioLink 1.8.0  ·  "+Lang.T("局域网与 USB 传音");
             language.Items[0]=Lang.T("跟随系统");
             language.SelectedIndex=Lang.Choice;
             TranslateMenu(trayMenu.Items);
@@ -301,7 +320,7 @@ namespace MicLink
                     finally {asking=false;}
                 }
                 e.Cancel=action!=CloseAction.Exit;
-                if(action==CloseAction.Tray) Hide();
+                if(action==CloseAction.Tray) {if(usbDialog!=null && !usbDialog.IsDisposed) usbDialog.Close();Hide();}
                 if(action==CloseAction.Exit) {exiting=true;server.Disconnect();}
             }
             base.OnFormClosing(e);
@@ -434,9 +453,11 @@ namespace MicLink
                 "   "+DisconnectNotice.FormatDuration(server.Elapsed)+"   ·   "+Lang.T("立体声播放"):"");
             if(ticks++%20==0)
             {
+                usbButton.Text=Lang.T(!usb.Enabled?"USB 连接":usb.Status=="USB 已就绪"?"USB 已就绪":"USB 等待中");
+                if(usbDialog!=null && !usbDialog.IsDisposed) usbDialog.Sync();
                 string[] seen=server.Phones();
                 phones.Text=live?name:!server.Discoverable?Lang.T("自动发现不可用，请在手机上输入电脑 IP。"):
-                    seen.Length==0?Lang.T("暂未发现手机，请检查两端是否接入同一局域网。"):string.Join("    ",seen,0,Math.Min(2,seen.Length))+(seen.Length>2?Lang.T("  等 ")+seen.Length+Lang.T(" 台"):"");
+                    seen.Length==0?Lang.T("暂未发现手机，请检查局域网或设置 USB 连接。"):string.Join("    ",seen,0,Math.Min(2,seen.Length))+(seen.Length>2?Lang.T("  等 ")+seen.Length+Lang.T(" 台"):"");
                 addresses.Text=Environment.MachineName+"   ·   "+string.Join("   /   ",Receiver.Addresses());
             }
         }
@@ -458,6 +479,7 @@ namespace MicLink
             if(disposing)
             {
                 timer.Dispose();
+                if(usb!=null) usb.Dispose();
                 if(request!=null && !request.IsDisposed) request.Dismiss();
                 tray.Visible=false;
                 tray.Dispose();

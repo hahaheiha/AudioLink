@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class ListeningClient {
     public static void main(String[] args) throws Exception {
         int mode=Integer.parseInt(args[1]);
-        Link link=new Link(mode);
+        Link link=new Link(mode,Link.USB_ADB);
         AtomicInteger hits=new AtomicInteger(), silent=new AtomicInteger(), pairs=new AtomicInteger(), runs=new AtomicInteger();
         Link.Listener peer=new Link.Listener() {
             public void pairing(String code) {

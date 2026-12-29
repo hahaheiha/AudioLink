@@ -13,7 +13,11 @@ public final class MicService extends Service {
     static final String LANGUAGE="io.miclink.LANGUAGE";
     static final String CHANNEL="transmission";
     static volatile boolean running, live, muted, silenced;
-    static volatile int mode=Link.MIC, speakerPeak;
+    static volatile int mode=Link.MIC, speakerPeak,transport;
+    static String destination() {
+        if (transport==Link.USB_ADB) return "USB · ADB";
+        return transport==Link.USB_NET?"USB · "+host:host;
+    }
     static volatile long lastAudio;
     static boolean microphone() { return (mode&Link.MIC)!=0; }
     static boolean speaker() { return (mode&Link.SPEAKER)!=0; }
@@ -66,7 +70,7 @@ public final class MicService extends Service {
                 PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b=new Notification.Builder(this,CHANNEL)
                 .setSmallIcon(R.drawable.mic).setContentTitle("AudioLink  ·  "+displayTitle())
-                .setContentText(live && microphone()?Lang.t(micProfile)+"   ·   "+host:host+Lang.t("   ·   点按查看连接")).setOnlyAlertOnce(true)
+                .setContentText(live && microphone()?Lang.t(micProfile)+"   ·   "+destination():destination()+Lang.t("   ·   点按查看连接")).setOnlyAlertOnce(true)
                 .setContentIntent(home).setOngoing(true).setCategory(Notification.CATEGORY_SERVICE);
         if (live && microphone()) b.addAction(new Notification.Action.Builder(null,muted?Lang.t("开启麦克风"):Lang.t("麦克风静音"),action(MUTE)).build());
         if (live && speaker()) b.addAction(new Notification.Action.Builder(null,silenced?Lang.t("恢复播放"):Lang.t("播放静音"),action(SILENCE)).build());
@@ -81,7 +85,7 @@ public final class MicService extends Service {
     }
 
     private void updateChannel() {
-        notifications.createNotificationChannel(new NotificationChannel(CHANNEL,Lang.t("无线传音"),
+        notifications.createNotificationChannel(new NotificationChannel(CHANNEL,Lang.t("音频传输"),
                 NotificationManager.IMPORTANCE_LOW));
     }
 
@@ -103,7 +107,8 @@ public final class MicService extends Service {
             } else if (!running) stopSelf();
         } else if (!running && !ending) {
             mode=intent.getIntExtra("mode",Link.MIC);
-            link=new Link(mode);
+            transport=intent.getIntExtra("transport",Link.LAN);
+            link=new Link(mode,transport);
             running=true;
             preferVoice=intent.getBooleanExtra("voice",false);
             host=intent.getStringExtra("address");
@@ -123,7 +128,7 @@ public final class MicService extends Service {
                 cpu=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"AudioLink:audio");
                 cpu.acquire();
                 WifiManager manager=getApplicationContext().getSystemService(WifiManager.class);
-                if (manager!=null) {
+                if (transport==Link.LAN && manager!=null) {
                     wifi=manager.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF,"AudioLink:wifi");
                     wifi.acquire();
                 }
@@ -184,8 +189,9 @@ public final class MicService extends Service {
                 live=false;
                 code="";
                 peak=speakerPeak=0;
-                if (++attempts>(connected?50:3)) {
-                    ui.post(() -> finish("连接失败，请检查网络和电脑防火墙"));
+                if (++attempts>(connected?50:transport==Link.USB_ADB?8:3)) {
+                    ui.post(() -> finish(transport==Link.USB_ADB?"USB 调试连接失败，请检查电脑端 USB 设置":
+                            transport==Link.USB_NET?"请检查 USB 网络共享、电脑 USB 地址和防火墙":"连接失败，请检查网络和电脑防火墙"));
                     return;
                 }
                 retry=attempts;

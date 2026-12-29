@@ -4,9 +4,9 @@
 
 ## Quick start
 
-1. Download [AudioLink.exe](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.exe) for Windows 10 or 11 with .NET Framework 4.8. Install [AudioLink.apk](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.apk) on Android 8 or later. Use the EXE and APK from the same release. Windows 1.7.2 uses the Android 1.7.0 app and the `AL2` protocol. If you already have Android 1.7.0, update just the EXE.
-2. Connect both devices to the same trusted network. Open the apps and choose a mode on the phone.
-3. Tap the PC name. Match the six digits, review the selected devices and click **Allow connection** on the PC.
+1. Download [AudioLink.exe](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.exe) for Windows 10 or 11 with .NET Framework 4.8. Install [AudioLink.apk](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.apk) on Android 8 or later. Use the EXE and APK from the same release. Update both apps to 1.8.0 for USB support.
+2. Join the same trusted network or follow the USB instructions below. Open the apps and choose a mode on the phone.
+3. Select your connection on the phone. Match the six digits, review the selected devices and click **Allow connection** on the PC.
 4. To switch languages, use the control at the top right of either app. **System** selects Simplified Chinese on Chinese systems and English elsewhere. Each device remembers its own setting.
 
 | Phone mode | Phone mic → PC output | PC playback device → Phone speaker |
@@ -14,6 +14,18 @@
 | Mic | CABLE Input | Off |
 | Speaker | Off | The device playing your PC audio |
 | Both | CABLE Input | The physical speakers or headphones playing your PC audio |
+
+## USB
+
+**USB tethering**　Connect a data cable and turn on USB tethering in Android settings. Select USB tether in AudioLink and tap the PC. If you already tether, tap the entry marked USB. No ADB installation is needed. If discovery fails, open USB setup on Windows and enter the USB IPv4 address on your phone, or search from the PC. Check the firewall on this trusted network. If Android hides the tethering adapter, use ADB.
+
+**USB debugging (ADB)**　Use this to keep your PC on Ethernet or Wi-Fi. No shared network or tethering is required.
+
+1. Enable USB debugging under Developer options. Connect a data cable. Only authorize a trusted PC.
+2. Open USB setup on the PC. If adb.exe is missing, download and extract Google's [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) and select adb.exe. Check the path, click Enable ADB and wait for USB ready.
+3. Select USB ADB on the phone, tap Connect via USB (ADB), compare the codes and approve on the PC. Connect only one USB debugging device. Forwarding stays active in the tray. Enable it again after restarting AudioLink. Stop ADB before switching phones. Disable debugging or revoke authorization on the phone when no longer needed.
+
+**Traffic and latency**　At 48 kHz, 16-bit PCM uses 0.768 Mbps for the mic, 1.536 Mbps for stereo playback and 2.304 Mbps for both, plus protocol overhead. Audio stays on the local USB link. With tethering, Windows may use the phone for internet access. Games, downloads and updates can consume mobile data and affect latency. AudioLink leaves system network priorities unchanged.
 
 ## Calls and games
 
@@ -66,6 +78,6 @@ Try Standard mic with Voice FX off. Compare the same setup with the screen on an
 
 ## Network and privacy
 
-Use a trusted LAN. Discovery broadcasts device names in plain text over UDP (PC 43961, phone 43962). You can also enter the PC's IPv4 address manually. The phone initiates a TLS 1.2 stream to TCP 43961 on the PC. Verify the pairing code before approving. Audio uses 48 kHz, 16-bit PCM in 10 ms frames, mono from the phone and stereo from the PC.
+On LAN and USB tethering, use a trusted network. Discovery broadcasts device names in plain text over UDP (PC 43961, phone 43962). You can also enter the PC's IPv4 address manually. The phone initiates a TLS 1.2 stream to TCP 43961 on the PC. Verify the pairing code before approving. Audio uses 48 kHz, 16-bit PCM in 10 ms frames, mono from the phone and stereo from the PC.
 
 [Build and test](development.en.md)

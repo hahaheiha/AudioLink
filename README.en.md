@@ -1,6 +1,6 @@
 # AudioLink
 
-Use your Android phone as a wireless microphone and speaker for Windows. Audio stays on your local network. No account is required, and streaming can continue with the screen locked.
+Use your Android phone as a microphone and speaker for Windows over LAN, USB tethering or USB debugging (ADB). No account is required, and streaming can continue with the screen locked.
 
 [Download](https://github.com/hahaheiha/AudioLink/releases/latest) · [User guide](docs/guide.en.md) · [Build and test](docs/development.en.md) · [简体中文](README.md)
 
@@ -19,7 +19,7 @@ Use your Android phone as a wireless microphone and speaker for Windows. Audio s
 ## Quick start
 
 1. Run [AudioLink.exe](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.exe) on Windows 10 or 11 and install [AudioLink.apk](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.apk) on Android 8.0 or later.
-2. Connect both devices to the same trusted local network. Choose a mode on your phone and tap the PC name.
+2. Join the same trusted network or follow the [USB guide](docs/guide.en.md#usb). Choose an audio mode and connection on your phone.
 3. Match the six-digit code, check the selected audio devices and click **Allow connection** on the PC.
 
 **For calls and games**, install [VB-CABLE](https://vb-audio.com/Cable/) separately. Choose **CABLE Input** in AudioLink and **CABLE Output** as the microphone in your voice app. Speaker mode needs no virtual driver.

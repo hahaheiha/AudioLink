@@ -136,13 +136,18 @@ namespace MicLink
                 }
                 if(pc.Enhancement.Enabled) throw new Exception("Enhancement should be opt-in");
                 Snap(form,"main");
+                form.ShowUsb();
+                var usb=Application.OpenForms.OfType<UsbDialog>().Single();
+                Snap(usb,"usb");
                 CheckSpeech(form,pc,true,"");
                 if(!SpeechOptions.Load(path+".speech").Enabled) throw new Exception("Speech persistence");
                 form.ChangeLanguage(Lang.English);
                 Lang.Load(languageFile);
-                if(!Lang.IsEnglish || !form.Text.Contains("Wireless audio") ||
+                if(!Lang.IsEnglish || !form.Text.Contains("LAN and USB audio") ||
                     !form.Controls.OfType<Button>().Any(b=>b.Text=="Refresh")) throw new Exception("English setting");
                 Snap(form,"main-en");
+                Snap(usb,"usb-en");
+                usb.Close();
                 CheckSpeech(form,pc,true,"-en");
                 CheckSpeech(form,pc,false,"-off");
                 if(speechOnly)

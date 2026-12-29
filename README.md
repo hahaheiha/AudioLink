@@ -1,6 +1,6 @@
 # AudioLink
 
-把安卓手机变成 Windows 电脑的无线麦克风和扬声器。声音通过局域网传输，无需账号，手机锁屏后也能继续使用。
+把安卓手机变成 Windows 电脑的麦克风和扬声器。支持局域网、USB 网络共享和 USB 调试（ADB），无需账号，手机锁屏后也能继续使用。
 
 [下载最新版](https://github.com/hahaheiha/AudioLink/releases/latest) · [使用指南](docs/guide.md) · [构建与测试](docs/development.md) · [English](README.en.md)
 
@@ -19,7 +19,7 @@
 ## 快速开始
 
 1. 在 Windows 10/11 上运行 [AudioLink.exe](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.exe)，在 Android 8.0 及以上手机上安装 [AudioLink.apk](https://github.com/hahaheiha/AudioLink/releases/latest/download/AudioLink.apk)。
-2. 两端连接同一可信局域网。在手机上选择模式，点选电脑。
+2. 连接同一可信局域网，或用数据线按[USB 指南](docs/guide.md#usb)连接。在手机上选择模式和连接方式。
 3. 核对两端的六位配对码和音频设备，在电脑上点击「允许连接」。
 
 **在通话软件中使用手机麦克风**需要另装 [VB-CABLE](https://vb-audio.com/Cable/)。AudioLink 选择 **CABLE Input**，通话软件的麦克风选择 **CABLE Output**。只用手机当扬声器无需安装驱动。

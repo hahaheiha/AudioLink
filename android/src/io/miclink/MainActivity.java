@@ -21,6 +21,12 @@ public final class MainActivity extends Activity {
     private final Map<String,Long> seen=new LinkedHashMap<>();
     private final Map<String,String> names=new LinkedHashMap<>();
     private Discovery scan;
+    private final Set<String> usbPeers=new HashSet<>();
+    private final Button[] routes=new Button[3];
+    private int transport,targetTransport;
+    private LinearLayout network,adb;
+    private TextView routeHint;
+    private Button usbSettings;
     private WifiManager.MulticastLock multicast;
     private TextView status,detail,hint,processing,modeHint,voiceHint,format;
     private Button mute,stop,battery,silence;
@@ -102,7 +108,7 @@ public final class MainActivity extends Activity {
         Button language=button(header,Lang.t("语言")+" ▾",false,v->chooseLanguage());
         language.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
         language.setContentDescription("语言 / Language");
-        text(page,Lang.t("无线麦克风   /   手机扬声器"),14,GRAY,false).setPadding(0,0,0,dp(16));
+        text(page,Lang.t("手机麦克风   /   手机扬声器"),14,GRAY,false).setPadding(0,0,0,dp(16));
         LinearLayout hero=box(page);hero.setBackground(shape(INK,20));
         hero.setPadding(dp(19),dp(16),dp(19),dp(16));
         status=text(hero,Lang.t("等待连接"),23,Color.WHITE,true);
@@ -143,22 +149,40 @@ public final class MainActivity extends Activity {
         });
         voiceHint.setText(modeDescription(voice.isChecked()));
         choose(getPreferences(MODE_PRIVATE).getInt("mode",Link.MIC));
-        text(idle,Lang.t("局域网电脑"),18,INK,true);
-        hint=text(idle,Lang.t("正在搜索，请打开电脑端 AudioLink。"),14,GRAY,false);
-        list=box(idle);
-        button(idle,Lang.t("重新搜索"),false,v->{
+        text(idle,Lang.t("连接方式"),17,INK,true);
+        LinearLayout paths=box(idle);paths.setOrientation(LinearLayout.HORIZONTAL);
+        String[] labels={"局域网","USB 共享","USB 调试"};
+        for (int i=0;i<labels.length;i++) {
+            final int path=i;
+            Button b=routes[i]=button(paths,Lang.t(labels[i]),false,v->selectPath(path));
+            b.setPadding(dp(2),0,dp(2),0);
+            b.setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(46),1);
+            if(i!=0) params.leftMargin=dp(6);
+            b.setLayoutParams(params);
+        }
+        routeHint=text(idle,"",14,GRAY,false);
+        routeHint.setPadding(0,dp(10),0,dp(4));
+        usbSettings=button(idle,"",false,v->openUsbSettings());
+        adb=box(idle);
+        button(adb,Lang.t("通过 USB 调试连接"),true,v->requestConnection(Link.LOOPBACK,Link.USB_ADB));
+        network=box(idle);
+        hint=text(network,Lang.t("正在搜索，请打开电脑端 AudioLink。"),14,GRAY,false);
+        list=box(network);
+        button(network,Lang.t("重新搜索"),false,v->{
             if (scan!=null && scan.isAlive()) scan.refresh(); else beginSearch();
-            Toast.makeText(this,Lang.t("正在搜索局域网"),Toast.LENGTH_SHORT).show();
+            Toast.makeText(this,Lang.t(transport==Link.USB_NET?"正在查找 USB 电脑。也可手动输入电脑端显示的 USB 地址。":"正在搜索局域网"),Toast.LENGTH_SHORT).show();
         });
-        text(idle,Lang.t("手动连接"),17,INK,true).setPadding(0,dp(22),0,dp(5));
+        text(network,Lang.t("手动连接"),17,INK,true).setPadding(0,dp(22),0,dp(5));
         manual=new EditText(this);
         manual.setSingleLine();manual.setTextSize(16);
         manual.setHint(Lang.t("输入电脑 IPv4 地址"));
         manual.setText(getPreferences(MODE_PRIVATE).getString("last",""));
         manual.setInputType(InputType.TYPE_CLASS_PHONE);
         manual.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789."));
-        idle.addView(manual,-1,dp(50));
-        button(idle,Lang.t("连接此地址"),true,v->connect(manual.getText().toString().trim()));
+        network.addView(manual,-1,dp(50));
+        button(network,Lang.t("连接此地址"),true,v->connect(manual.getText().toString().trim(),transport));
+        selectPath(getPreferences(MODE_PRIVATE).getInt("path",0));
         text(page,Lang.t("锁屏传音"),17,INK,true).setPadding(0,dp(24),0,dp(4));
         text(page,Lang.t("请允许后台运行，并将 AudioLink 的电池用量设为「无限制」。接通后即可锁屏，通知栏可静音或停止。"),14,GRAY,false);
         battery=button(page,Lang.t("打开电池设置"),false,v->{
@@ -168,12 +192,13 @@ public final class MainActivity extends Activity {
         setContentView(scroll);
         if (saved!=null) {
             target=saved.getString("target","");
+            targetTransport=saved.getInt("targetTransport",Link.LAN);
             manual.setText(saved.getString("manual",manual.getText().toString()));
         }
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
-        super.onSaveInstanceState(state);state.putString("target",target);
+        super.onSaveInstanceState(state);state.putString("target",target);state.putInt("targetTransport",targetTransport);
         state.putString("manual",manual.getText().toString());
     }
     private void chooseLanguage() {
@@ -221,13 +246,51 @@ public final class MainActivity extends Activity {
     private void command(String action) {
         startService(new Intent(this,MicService.class).setAction(action));
     }
-    private void connect(String ip) {
+    private void selectPath(int index) {
+        transport=index==1?Link.USB_NET:index==2?Link.USB_ADB:Link.LAN;
+        getPreferences(MODE_PRIVATE).edit().putInt("path",index).apply();
+        for(int i=0;i<routes.length;i++) {
+            routes[i].setSelected(i==index);
+            routes[i].setBackground(shape(i==index?BLUE:LIGHT,11));
+            routes[i].setTextColor(i==index?Color.WHITE:BLUE);
+        }
+        routeHint.setText(connectionHint(transport));
+        network.setVisibility(transport==Link.USB_ADB?View.GONE:View.VISIBLE);
+        adb.setVisibility(transport==Link.USB_ADB?View.VISIBLE:View.GONE);
+        usbSettings.setVisibility(transport==Link.LAN?View.GONE:View.VISIBLE);
+        usbSettings.setText(Lang.t(transport==Link.USB_ADB?"打开开发者选项":"打开网络共享设置"));
+        if(manual!=null) manual.setText(getPreferences(MODE_PRIVATE).getString(transport==Link.USB_NET?"lastUsb":"last",""));
+        seen.clear();names.clear();usbPeers.clear();renderList();
+        if (visible) beginSearch();
+    }
+    private static String connectionHint(int path) {
+        return Lang.t(path==Link.USB_ADB?"用数据线连接并开启 USB 调试，仅授权可信电脑。在电脑的「USB 连接」中启用 ADB，无需共享网络。":
+                path==Link.USB_NET?"用数据线连接并开启 USB 网络共享。电脑上网可能消耗手机流量。":
+                "手机与电脑请连接同一局域网");
+    }
+    private void openUsbSettings() {
+        try {
+            Intent settings=new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
+            if(transport==Link.USB_NET)
+                settings=new Intent().setClassName("com.android.settings","com.android.settings.TetherSettings");
+            startActivity(settings);
+        } catch (ActivityNotFoundException | SecurityException unsupported) {
+            try { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+            catch (ActivityNotFoundException | SecurityException ignored) {}
+        }
+    }
+    private void connect(String ip,int path) {
         if (MicService.running) return;
         if (!android.util.Patterns.IP_ADDRESS.matcher(ip).matches() || ip.contains(":") ||
                 ip.startsWith("0.") || ip.startsWith("127.") || Integer.parseInt(ip.split("\\.")[0])>=224) {
             Toast.makeText(this,Lang.t("请输入有效的电脑 IPv4 地址"),Toast.LENGTH_SHORT).show();return;
         }
+        requestConnection(ip,path);
+    }
+    private void requestConnection(String ip,int path) {
+        if(MicService.running) return;
         target=ip;
+        targetTransport=path;
         ArrayList<String> ask=new ArrayList<>();
         if (mode!=Link.SPEAKER && checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)
             ask.add(Manifest.permission.RECORD_AUDIO);
@@ -245,25 +308,35 @@ public final class MainActivity extends Activity {
     }
     private void launch() {
         if (target.isEmpty()) return;
-        getPreferences(MODE_PRIVATE).edit().putString("last",target).apply();
-        manual.setText(target);
+        if(targetTransport!=Link.USB_ADB) {
+            getPreferences(MODE_PRIVATE).edit().putString(targetTransport==Link.USB_NET?"lastUsb":"last",target).apply();
+            manual.setText(target);
+        }
         startForegroundService(new Intent(this,MicService.class).putExtra("address",target)
-                .putExtra("mode",mode).putExtra("voice",voice.isChecked()));
+                .putExtra("mode",mode).putExtra("voice",voice.isChecked()).putExtra("transport",targetTransport));
     }
     private void beginSearch() {
         if (scan!=null) scan.shutdown();
-        scan=new Discovery((ip,name)->handler.post(()->{
-            if (!visible) return;
+        updateMulticast();
+        if(transport==Link.USB_ADB || !visible) return;
+        final int path=transport;
+        scan=new Discovery(path==Link.USB_NET,(ip,name,usb)->handler.post(()->{
+            if (!visible || path!=transport) return;
             seen.put(ip,SystemClock.elapsedRealtime());
-            if (!name.equals(names.put(ip,name))) renderList();
+            boolean changed=usb?usbPeers.add(ip):usbPeers.remove(ip);
+            if (!name.equals(names.put(ip,name)) || changed) renderList();
         }));
         scan.start();
     }
     private void renderList() {
         list.removeAllViews();
-        hint.setText(seen.isEmpty()?Lang.t("正在搜索，请打开电脑端 AudioLink。"):Lang.t("点选电脑，在电脑弹窗确认后自动传音。"));
+        hint.setText(seen.isEmpty()?Lang.t(transport==Link.USB_NET?
+                "正在查找 USB 电脑。也可手动输入电脑端显示的 USB 地址。":"正在搜索，请打开电脑端 AudioLink。"):
+                Lang.t("点选电脑，在电脑弹窗确认后自动传音。"));
         for (String ip:seen.keySet()) {
-            Button b=button(list,names.get(ip)+"   ·   "+ip,true,v->connect(ip));
+            boolean usb=usbPeers.contains(ip);
+            Button b=button(list,(usb?"USB  ·  ":"")+names.get(ip)+"   ·   "+ip,true,
+                    v->connect(ip,usb?Link.USB_NET:Link.LAN));
             b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
         }
     }
@@ -272,8 +345,8 @@ public final class MainActivity extends Activity {
             boolean active=MicService.running,live=MicService.live;
             String shown=MicService.code;
             status.setText(shown.isEmpty()?MicService.displayTitle():Lang.t("配对码   ")+shown);
-            detail.setText(!active?Lang.t("手机与电脑请连接同一局域网"):!shown.isEmpty()?
-                    Lang.t("请核对配对码，在电脑上点「允许连接」。"):MicService.host+Lang.t("   ·   TLS 加密连接"));
+            detail.setText(!active?(transport==Link.LAN?Lang.t("手机与电脑请连接同一局域网"):Lang.t(transport==Link.USB_ADB?"USB 调试":"USB 共享")):!shown.isEmpty()?
+                    Lang.t("请核对配对码，在电脑上点「允许连接」。"):MicService.destination()+Lang.t("   ·   TLS 加密连接"));
             meters(active?MicService.mode:mode);
             meter.invalidate();playMeter.invalidate();
             idle.setVisibility(active?View.GONE:View.VISIBLE);
@@ -285,7 +358,7 @@ public final class MainActivity extends Activity {
             silence.setVisibility(live && MicService.speaker()?View.VISIBLE:View.GONE);
             silence.setText(MicService.silenced?Lang.t("恢复播放"):Lang.t("播放静音"));
             if (seen.keySet().removeIf(ip->SystemClock.elapsedRealtime()-seen.get(ip)>10000)) {
-                names.keySet().retainAll(seen.keySet());renderList();
+                names.keySet().retainAll(seen.keySet());usbPeers.retainAll(seen.keySet());renderList();
             }
             handler.postDelayed(this,live?70:250);
         }
@@ -294,6 +367,12 @@ public final class MainActivity extends Activity {
         super.onResume();visible=true;
         PowerManager pm=getSystemService(PowerManager.class);
         battery.setText(pm.isIgnoringBatteryOptimizations(getPackageName())?Lang.t("已忽略电池优化  ·  查看设置"):Lang.t("打开电池优化设置"));
+        beginSearch();tick.run();
+    }
+    private void updateMulticast() {
+        if (multicast!=null && multicast.isHeld()) multicast.release();
+        multicast=null;
+        if (!visible || transport!=Link.LAN) return;
         try {
             WifiManager manager=getApplicationContext().getSystemService(WifiManager.class);
             if (manager!=null) {
@@ -301,12 +380,11 @@ public final class MainActivity extends Activity {
                 multicast.acquire();
             }
         } catch (SecurityException ignored) {}
-        beginSearch();tick.run();
     }
     @Override protected void onPause() {
         visible=false;
         if (scan!=null) scan.shutdown();
-        if (multicast!=null && multicast.isHeld()) multicast.release();
+        updateMulticast();
         handler.removeCallbacks(tick);
         super.onPause();
     }

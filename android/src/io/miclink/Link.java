@@ -11,7 +11,9 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 /** Wire protocol shared by the foreground service and the JVM integration test. */
 final class Link {
     static final String PROTOCOL="AL2";
-    static final int PORT = 43961;
+    static final int PORT = 43961, ADB_PORT = 43963;
+    static final int LAN = 0, USB_NET = 4, USB_ADB = 8;
+    static final String LOOPBACK="127.0.0.1";
     static final int FRAME = 960;
     static final int MIC = 1, SPEAKER = 2, BOTH = 3;
     static final int STEREO_BYTES = FRAME * 2;
@@ -39,9 +41,12 @@ final class Link {
         stream.write(voice?1:requested?2:0);
     }
 
-    private final int mode;
+    private final int mode,transport;
     Link() { this(MIC); }
-    Link(int mode) {
+    Link(int mode) { this(mode,LAN); }
+    Link(int mode,int transport) {
+        if (transport!=LAN && transport!=USB_NET && transport!=USB_ADB) throw new IllegalArgumentException("unknown transport");
+        this.transport=transport;
         if (mode<MIC || mode>BOTH) throw new IllegalArgumentException("unknown mode");
         this.mode=mode;
         new SecureRandom().nextBytes(token);
@@ -67,7 +72,7 @@ final class Link {
     // The phone initiates. The user compares the displayed code and approves on
     // Windows. Pin the first peer for this session, including network retries.
     void run(String address, String model, Listener listener) throws Exception {
-        run(address, PORT, model, listener);
+        run(address, transport==USB_ADB?ADB_PORT:PORT, model, listener);
     }
     void run(String address, int port, String model, Listener listener) throws Exception {
         Socket raw = new Socket();
@@ -77,7 +82,15 @@ final class Link {
             if (stopped) throw new End("已停止");
             raw.setTcpNoDelay(true);
             raw.setSendBufferSize(8192);
-            raw.connect(new InetSocketAddress(address, port), 3500);
+            if (transport==USB_ADB && !LOOPBACK.equals(address)) throw new End("USB 调试连接失败，请检查电脑端 USB 设置");
+            InetAddress peer=InetAddress.getByName(address);
+            if (transport==USB_NET) {
+                // Re-resolve on every attempt. Never retry a lost USB link over Wi-Fi.
+                InetAddress local=UsbTether.localFor(peer);
+                if (local==null) throw new SocketException("USB tethering unavailable");
+                raw.bind(new InetSocketAddress(local,0));
+            }
+            raw.connect(new InetSocketAddress(peer, port), 3500);
             raw.setSoTimeout(5000);
             SSLContext context = SSLContext.getInstance("TLSv1.2");
             context.init(null, new TrustManager[]{new X509TrustManager() {
@@ -102,13 +115,13 @@ final class Link {
             if (label.length==0 || label.length>128) label="Android".getBytes(UTF_8);
             ByteArrayOutputStream hello = new ByteArrayOutputStream();
             hello.write(PROTOCOL.getBytes(UTF_8));
-            hello.write(mode); hello.write(token); hello.write(label.length); hello.write(label);
+            hello.write(mode|transport); hello.write(token); hello.write(label.length); hello.write(label);
             output.write(hello.toByteArray());
             int reply=control(input);
             if (reply == 1) {
                 MessageDigest sha = MessageDigest.getInstance("SHA-256");
                 sha.update(cert);
-                sha.update((byte)mode);
+                sha.update((byte)(mode|transport));
                 byte[] hash = sha.digest(token);
                 int number = ((hash[0]&255)<<16) | ((hash[1]&255)<<8) | (hash[2]&255);
                 listener.pairing(String.format(Locale.ROOT,"%06d",number%1000000));

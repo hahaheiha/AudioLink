@@ -45,7 +45,8 @@ namespace MicLink
     {
         public const string Protocol="AL2";
         public const int Mic=1, Speaker=2, Duplex=3;
-        public volatile int Mode=Mic;
+        public const int Lan=0,UsbNet=4,UsbAdb=8;
+        public volatile int Mode=Mic,Transport=Lan;
         public bool HasMic { get {return (Mode&Mic)!=0;} }
         public bool HasSpeaker { get {return (Mode&Speaker)!=0;} }
         public volatile Endpoint Source;
@@ -113,12 +114,19 @@ namespace MicLink
                 return new List<string>(phones.Keys).ToArray();
             }
         }
-        public static string[] Addresses()
+        public static bool UsbAdapter(string description)
+        {
+            string name=description.ToUpperInvariant();
+            return name.Contains("RNDIS") || name.Contains("REMOTE NDIS") || name.Contains("NCM") ||
+                name.Contains("USB ETHERNET") || name.Contains("USB TETHER");
+        }
+        public static string[] Addresses(bool usbOnly=false)
         {
             var names=new List<string>();
             foreach(var n in NetworkInterface.GetAllNetworkInterfaces())
             {
                 if(n.OperationalStatus!=OperationalStatus.Up || n.NetworkInterfaceType==NetworkInterfaceType.Loopback) continue;
+                if(usbOnly && !UsbAdapter(n.Description)) continue;
                 foreach(var a in n.GetIPProperties().UnicastAddresses)
                     if(a.Address.AddressFamily==AddressFamily.InterNetwork && !a.Address.ToString().StartsWith("169.254.")) names.Add(a.Address.ToString());
             }
@@ -177,7 +185,15 @@ namespace MicLink
             foreach(var n in NetworkInterface.GetAllNetworkInterfaces())
             {
                 if(n.OperationalStatus!=OperationalStatus.Up || n.NetworkInterfaceType==NetworkInterfaceType.Loopback) continue;
-                foreach(var a in n.GetIPProperties().UnicastAddresses)
+                var props=n.GetIPProperties();
+                // On USB tethering the phone is the gateway. Unicast also works
+                // when the tethering stack suppresses subnet broadcasts.
+                if(UsbAdapter(n.Description))
+                    foreach(var gateway in props.GatewayAddresses)
+                        if(gateway.Address.AddressFamily==AddressFamily.InterNetwork)
+                            try {discovery.Send(data,data.Length,new IPEndPoint(gateway.Address,Port+1));}
+                            catch(SocketException) {}
+                foreach(var a in props.UnicastAddresses)
                 {
                     if(a.Address.AddressFamily!=AddressFamily.InterNetwork || a.IPv4Mask==null) continue;
                     var ip=a.Address.GetAddressBytes();
@@ -221,7 +237,7 @@ namespace MicLink
                    RouteError(Mode,selection??Output,source??Source)!="") return false;
                 approvedOutput=Output=selection??Output;
                 approvedSource=Source=source??Source;
-                approvedMode=Mode;
+                approvedMode=Mode|Transport;
                 if(HasSpeaker)
                 {
                     MuteLocal=muteLocal??MuteLocal;
@@ -293,7 +309,7 @@ namespace MicLink
                 byte[] raw=cert.RawData;
                 var all=new byte[raw.Length+1+token.Length];
                 raw.CopyTo(all,0);
-                all[raw.Length]=(byte)Mode;
+                all[raw.Length]=(byte)(Mode|Transport);
                 token.CopyTo(all,all.Length-token.Length);
                 var hash=sha.ComputeHash(all);
                 return ((hash[0]*65536+hash[1]*256+hash[2])%1000000).ToString("D6");
@@ -314,8 +330,12 @@ namespace MicLink
                     var protocol=new byte[Protocol.Length];
                     ReadAll(ssl,protocol);
                     if(Encoding.ASCII.GetString(protocol)!=Protocol) {ssl.WriteByte(ProtocolMismatch);return;}
-                    int mode=ssl.ReadByte();
-                    if(mode<Mic || mode>Duplex) return;
+                    int request=ssl.ReadByte();
+                    int mode=request&3, transport=request&~3;
+                    var ip=((IPEndPoint)tcp.Client.RemoteEndPoint).Address;
+                    if(mode<Mic || mode>Duplex ||
+                       (transport!=Lan && transport!=UsbNet && transport!=UsbAdb) ||
+                       (transport==UsbAdb && !IPAddress.IsLoopback(ip))) {ssl.WriteByte(ProtocolMismatch);return;}
                     var nonce=new byte[32];
                     ReadAll(ssl,nonce);
                     string token=Convert.ToBase64String(nonce);
@@ -327,14 +347,16 @@ namespace MicLink
                     {
                         if(closing || token==blocked) {ssl.WriteByte(3); return;}
                         if(current!=null) {ssl.WriteByte(4); return;}
-                        if(token==trusted && approvedMode!=mode) {ssl.WriteByte(3);return;}
+                        if(token==trusted && approvedMode!=request) {ssl.WriteByte(3);return;}
                         resume=token==trusted && DateTime.UtcNow<expires;
                         Mode=mode;
+                        Transport=transport;
                         current=token;
                         owner=true;
                         Error="";
                         LocalWarning="";
-                        Peer=Clean(Encoding.UTF8.GetString(name))+"  ·  "+((IPEndPoint)tcp.Client.RemoteEndPoint).Address;
+                        string path=transport==UsbAdb?"USB (ADB)":transport==UsbNet?"USB · "+ip:ip.ToString();
+                        Peer=Clean(Encoding.UTF8.GetString(name))+"  ·  "+path;
                         if(!resume)
                         {
                             trusted=null;
@@ -371,7 +393,7 @@ namespace MicLink
                     lock(gate)
                     {
                         pending=null;
-                        if(trusted!=token || closing || approvedMode!=mode) {ssl.WriteByte(3);return;}
+                        if(trusted!=token || closing || approvedMode!=request) {ssl.WriteByte(3);return;}
                     }
                     try
                     {
