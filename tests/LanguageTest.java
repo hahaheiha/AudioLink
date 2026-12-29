@@ -44,6 +44,7 @@ public final class LanguageTest {
         expect("通话语音","Voice call");
         expect("USB 直连","USB direct");
         expect("局域网连接","LAN");
+        expect("支持 Wi-Fi 和 USB 网络共享。","Supports Wi-Fi and USB tethering.");
         expect("传音","Audio");
         expect("设置","Settings");
         if (!Lang.t("如果无法识别手机，请尝试将 USB 用途切换为「传输文件」。").contains("File transfer")

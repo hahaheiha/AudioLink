@@ -1,7 +1,7 @@
 AudioLink 1.8.3  |  安卓手机与 Windows 双向传音
 
 升级
-在电脑托盘右键退出旧版 AudioLink 或 MicLink，再运行 AudioLink.exe。本次修复 Windows 端 USB 直连后退出仍占用端口的问题。手机沿用 1.8.2，已安装该版本的手机无需更新。
+在电脑托盘右键退出旧版 AudioLink 或 MicLink，再运行 AudioLink.exe。本次修复 Windows 端 USB 直连后退出仍占用端口的问题。Android 1.8.3 在「局域网连接」下增加 Wi-Fi 和 USB 网络共享提示。
 若旧版已退出且用过 USB 直连，端口 43961 仍被占用，可在结束其他调试任务后重启 ADB 服务。
 局域网模式下，两端连接同一可信局域网。电脑可接网线。若防火墙询问权限，请只允许可信专用网络。
 

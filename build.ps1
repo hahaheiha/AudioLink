@@ -2,9 +2,11 @@ param(
     [switch]$WindowsOnly,
     [string]$AndroidJar = ".tools\android-35\android.jar",
     [string]$BuildTools = ".tools\android-15",
-    [string]$Jdk = $env:JAVA_HOME
+    [string]$Jdk = $env:JAVA_HOME,
+    [switch]$AndroidOnly
 )
 $ErrorActionPreference="Stop"
+if ($WindowsOnly -and $AndroidOnly) { throw "Choose only one build target." }
 Set-Location $PSScriptRoot
 function Invoke-Checked {
     param([string]$Tool, [string[]]$Arguments)
@@ -36,9 +38,11 @@ $graphics.Dispose()
 $bitmap.Dispose()
 Copy-Item -LiteralPath THIRD-PARTY-NOTICES.txt -Destination $dist
 $apmResources = & .\apm-resources.ps1
-Invoke-Checked "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" (@(
-    "/nologo","/codepage:65001","/target:winexe","/optimize+","/out:$dist\AudioLink.exe","/win32manifest:windows\MicLink.manifest",
-    "/win32icon:build\miclink.ico","windows\*.cs")+$apmResources)
+if (!$AndroidOnly) {
+    Invoke-Checked "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" (@(
+        "/nologo","/codepage:65001","/target:winexe","/optimize+","/out:$dist\AudioLink.exe","/win32manifest:windows\MicLink.manifest",
+        "/win32icon:build\miclink.ico","windows\*.cs")+$apmResources)
+}
 if ($WindowsOnly) { return }
 if (!$Jdk) { $Jdk="$env:ProgramFiles\Java\jdk-17" }
 $env:JAVA_HOME=$Jdk

@@ -1,7 +1,7 @@
 AudioLink 1.8.3  |  LAN and USB audio for Android and Windows
 
 Getting started
-This release fixes a Windows port conflict after using USB direct. Android 1.8.2 is unchanged. If already installed, update only the EXE.
+This release fixes a Windows port conflict after using USB direct. Android 1.8.3 adds a note under LAN about Wi-Fi and USB tethering.
 If port 43961 remains busy after exiting an earlier version, check the tray. If ADB was used, finish all debugging tasks before restarting the ADB server.
 Use Windows 10 or 11 with .NET Framework 4.8 and Android 8.0 or later.
 Quit the old Windows app from its tray icon. Open AudioLink.exe. Install the included APK if needed.

@@ -110,6 +110,7 @@ final class Lang {
             case "传音": return "Audio";
             case "设置": return "Settings";
             case "局域网连接": return "LAN";
+            case "支持 Wi-Fi 和 USB 网络共享。": return "Supports Wi-Fi and USB tethering.";
             case "USB 设置": return "USB settings";
             case "应用信息与权限": return "App info and permissions";
             case "开启手机 USB 调试，授权可信电脑，并在电脑勾选「USB 直连」。": return "Enable USB debugging, authorize a trusted PC and check USB direct on the PC.";

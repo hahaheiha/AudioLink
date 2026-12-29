@@ -136,6 +136,7 @@ public final class MainActivity extends Activity {
         ui.note(usb,"如果无法识别手机，请尝试将 USB 用途切换为「传输文件」。");
 
         network=ui.box(connection);
+        ui.text(network,Lang.t("支持 Wi-Fi 和 USB 网络共享。"),13,GRAY,false);
         hint=ui.text(network,"",14,GRAY,false);
         list=ui.box(network);
         LinearLayout actions=ui.row(network);
